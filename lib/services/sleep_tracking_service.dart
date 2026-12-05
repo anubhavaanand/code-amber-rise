@@ -115,15 +115,27 @@ class SleepTrackingService {
 
   // ── Settings persistence ──────────────────────────────────────────────────
 
+  /// Build a [TimeOfDay] from stored prefs, clamping out-of-range values so a
+  /// truncated or legacy SharedPreferences backup cannot crash app startup.
+  ///
+  /// Defaults match a typical bedtime of 22:00 when either field is missing.
+  @visibleForTesting
+  static TimeOfDay bedtimeFromStored({int? hour, int? minute}) {
+    return TimeOfDay(
+      hour: (hour ?? 22).clamp(0, 23),
+      minute: (minute ?? 0).clamp(0, 59),
+    );
+  }
+
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
     _autoSleepTrackingEnabled =
         prefs.getBool('auto_sleep_tracking') ?? false;
     _bedtimeReminderEnabled =
         prefs.getBool('bedtime_reminder') ?? false;
-    final hour = prefs.getInt('bedtime_hour') ?? 22;
-    final minute = prefs.getInt('bedtime_minute') ?? 0;
-    _bedtime = TimeOfDay(hour: hour, minute: minute);
+    final hour = prefs.getInt('bedtime_hour');
+    final minute = prefs.getInt('bedtime_minute');
+    _bedtime = bedtimeFromStored(hour: hour, minute: minute);
   }
 
   /// Persist updated settings.  Pass only the fields you want to change.
