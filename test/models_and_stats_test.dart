@@ -123,6 +123,12 @@ void main() {
         ..repeatDays = [0, 2, 4];
       expect(alarm.repeatDaysString, 'Mon, Wed, Fri');
     });
+
+    test('custom selection lists days in stored order', () {
+      final alarm = Alarm.create(time: DateTime(2026, 3, 10, 7))
+        ..repeatDays = [5, 2];
+      expect(alarm.repeatDaysString, 'Sat, Wed');
+    });
   });
 
   group('MissionType extension', () {
@@ -334,6 +340,14 @@ void main() {
         scheduledTime: DateTime(2026, 3, 10, 7, 0),
       )..actualWakeTime = DateTime(2026, 3, 10, 7, 12);
       expect(stats.wakeDelay, 12);
+    });
+
+    test('is negative when the user wakes before the alarm', () {
+      final stats = AlarmStats.create(
+        alarmId: 1,
+        scheduledTime: DateTime(2026, 3, 10, 7, 0),
+      )..actualWakeTime = DateTime(2026, 3, 10, 6, 45);
+      expect(stats.wakeDelay, -15);
     });
   });
 
