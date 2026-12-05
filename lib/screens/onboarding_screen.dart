@@ -38,11 +38,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (preset == null) return;
 
     setState(() => _saving = true);
-    await PresetService.applyPreset(preset);
-    await PresetService.setFriction(_friction);
-    if (!mounted) return;
-    setState(() => _saving = false);
-    widget.onDone();
+    try {
+      await PresetService.applyPreset(preset);
+      await PresetService.setFriction(_friction);
+      if (!mounted) return;
+      widget.onDone();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to save settings: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
   }
 
   @override
