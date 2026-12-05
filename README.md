@@ -14,7 +14,7 @@
 
 &nbsp;
 
-![Android](https://img.shields.io/badge/Android_8.0%2B-070A0E?style=for-the-badge&logo=android&logoColor=FFB347&labelColor=070A0E)
+![Android](https://img.shields.io/badge/Android_7.0%2B-070A0E?style=for-the-badge&logo=android&logoColor=FFB347&labelColor=070A0E)
 ![Flutter](https://img.shields.io/badge/Flutter_3.50-070A0E?style=for-the-badge&logo=flutter&logoColor=FFB347&labelColor=070A0E)
 ![Kotlin](https://img.shields.io/badge/Kotlin-070A0E?style=for-the-badge&logo=kotlin&logoColor=FFB347&labelColor=070A0E)
 ![License](https://img.shields.io/badge/Noncommercial-070A0E?style=for-the-badge&logo=shield&logoColor=FFB347&labelColor=070A0E)
