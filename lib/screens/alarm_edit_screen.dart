@@ -125,7 +125,6 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
       ..repeatDays = (_repeatDays.toList()..sort())
       ..soundPath = _selectedSound
       ..vibrate = _vibrate
-      ..isEnabled = true
       ..smartAlarmEnabled = _smartAlarm
       ..smartAlarmWindowMinutes = _smartWindow
       ..gentleWakeEnabled = _gentleWake
@@ -244,7 +243,6 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
               ),
             ),
           ),
-
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
@@ -294,7 +292,8 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
                     title: 'Difficulty',
                     subtitle: _difficultyLabel(_difficulty),
                     onTap: () => setState(
-                      () => _difficulty = _difficulty >= 5 ? 1 : _difficulty + 1,
+                      () =>
+                          _difficulty = _difficulty >= 5 ? 1 : _difficulty + 1,
                     ),
                   ),
                   _SettingRow(
@@ -393,8 +392,10 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
         _StepperRow(
           label: 'Max snoozes',
           value: '$_maxSnooze',
-          onMinus: () => setState(() => _maxSnooze = (_maxSnooze - 1).clamp(0, 10)),
-          onPlus: () => setState(() => _maxSnooze = (_maxSnooze + 1).clamp(0, 10)),
+          onMinus: () =>
+              setState(() => _maxSnooze = (_maxSnooze - 1).clamp(0, 10)),
+          onPlus: () =>
+              setState(() => _maxSnooze = (_maxSnooze + 1).clamp(0, 10)),
         ),
         _SettingRow(
           icon: Icons.verified_user_outlined,
@@ -436,8 +437,8 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
     return labels[d.clamp(0, 5)];
   }
 
-  String _soundName(String id) =>
-      _alarmSounds.firstWhere((s) => s['id'] == id, orElse: () => _alarmSounds.first)['name']!;
+  String _soundName(String id) => _alarmSounds.firstWhere((s) => s['id'] == id,
+      orElse: () => _alarmSounds.first)['name']!;
 
   Future<void> _pickSound() async {
     final picked = await showModalBottomSheet<String>(
@@ -532,7 +533,8 @@ class _MissionPicker extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 10),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
-                color: isSelected ? AppColors.primaryContainer : AppColors.surface,
+                color:
+                    isSelected ? AppColors.primaryContainer : AppColors.surface,
                 border: Border.all(
                   color: isSelected ? AppColors.primary : AppColors.outline,
                 ),
