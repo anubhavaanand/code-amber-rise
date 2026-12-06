@@ -24,20 +24,34 @@ void main() {
       expect(next.day, now.day);
     });
 
-    test('one-time alarm earlier today rolls to tomorrow', () {
+    test('one-time alarm earlier today rolls to the next occurrence', () {
       final now = DateTime.now();
+      // Two hours ago, expressed as a wall-clock time on today's date.
       final earlier = now.subtract(const Duration(hours: 2));
       final alarm = _alarmAt(
         DateTime(now.year, now.month, now.day, earlier.hour, earlier.minute),
       );
 
       final next = AlarmService.calculateNextAlarmTime(alarm);
-      final expected = DateTime(now.year, now.month, now.day).add(const Duration(days: 1));
+
+      // The contract that matters: a one-time alarm never fires in the past,
+      // and it preserves its wall-clock hour and minute.
+      expect(next.isAfter(now), isTrue,
+          reason: 'a one-time alarm must never fire immediately');
+      expect(next.hour, earlier.hour);
+      expect(next.minute, earlier.minute);
+
+      // Derive the expected day instead of hard-coding "tomorrow": before 02:00
+      // the two-hours-ago instant lands on yesterday, so the alarm built on
+      // today's date is still in the future and must stay on today. The old
+      // version asserted tomorrow unconditionally and failed in that window.
+      final todayAt =
+          DateTime(now.year, now.month, now.day, earlier.hour, earlier.minute);
+      final expected =
+          todayAt.isAfter(now) ? todayAt : todayAt.add(const Duration(days: 1));
       expect(next.year, expected.year);
       expect(next.month, expected.month);
       expect(next.day, expected.day);
-      expect(next.hour, earlier.hour);
-      expect(next.minute, earlier.minute);
     });
 
     test('repeating alarm returns the next matching weekday', () {
@@ -73,13 +87,17 @@ void main() {
     test('repeating alarm scheduled earlier today still fires this week', () {
       final now = DateTime.now();
       // Pick a time that has already passed today; with all days enabled the
-      // next fire must be tomorrow.
+      // next fire must be tomorrow. Derive the expected day rather than
+      // hard-coding it: during the first minute of the day 00:01 is still in
+      // the future, so the next fire is today.
       final alarm = _alarmAt(
         DateTime(now.year, now.month, now.day, 0, 1),
         repeatDays: const [0, 1, 2, 3, 4, 5, 6],
       );
       final next = AlarmService.calculateNextAlarmTime(alarm);
-      final expected = DateTime(now.year, now.month, now.day).add(const Duration(days: 1));
+      final todayAt = DateTime(now.year, now.month, now.day, 0, 1);
+      final expected =
+          todayAt.isAfter(now) ? todayAt : todayAt.add(const Duration(days: 1));
       expect(next.year, expected.year);
       expect(next.month, expected.month);
       expect(next.day, expected.day);
