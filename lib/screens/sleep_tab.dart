@@ -298,7 +298,7 @@ class _PhaseBreakdown extends StatelessWidget {
                           fontSize: 12.5, color: AppColors.onSurfaceVariant)),
                   const Spacer(),
                   Text(
-                    '${(record.sleepEfficiency * 100).toStringAsFixed(0)}%',
+                    '${record.sleepEfficiency.toStringAsFixed(0)}%',
                     style: const TextStyle(
                         fontSize: 13, fontWeight: FontWeight.w600),
                   ),

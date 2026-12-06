@@ -182,7 +182,7 @@ class _Detail extends StatelessWidget {
               ),
               const Spacer(),
               Text(
-                '${(record.sleepEfficiency * 100).toStringAsFixed(0)}%',
+                '${record.sleepEfficiency.toStringAsFixed(0)}%',
                 style: theme.textTheme.titleSmall
                     ?.copyWith(fontWeight: FontWeight.w600),
               ),
