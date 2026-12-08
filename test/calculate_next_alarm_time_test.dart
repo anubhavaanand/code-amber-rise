@@ -13,15 +13,26 @@ Alarm _alarmAt(DateTime time, {List<int> repeatDays = const []}) {
 
 void main() {
   group('calculateNextAlarmTime', () {
-    test('one-time alarm later today fires today', () {
+    test('one-time alarm fires on its next future occurrence', () {
       final now = DateTime.now();
       final later = now.add(const Duration(hours: 2));
-      final alarm = _alarmAt(DateTime(now.year, now.month, now.day, later.hour, later.minute));
+      final todayAt =
+          DateTime(now.year, now.month, now.day, later.hour, later.minute);
+      final alarm = _alarmAt(todayAt);
 
       final next = AlarmService.calculateNextAlarmTime(alarm);
-      expect(next.year, now.year);
-      expect(next.month, now.month);
-      expect(next.day, now.day);
+
+      // Derive the expected day instead of hard-coding today: within the last
+      // two hours of the day, now + 2h wraps to tomorrow's wall-clock time,
+      // so an alarm built on today's date is already in the past and must
+      // correctly roll forward one day.
+      final expected =
+          todayAt.isAfter(now) ? todayAt : todayAt.add(const Duration(days: 1));
+      expect(next.year, expected.year);
+      expect(next.month, expected.month);
+      expect(next.day, expected.day);
+      expect(next.hour, later.hour);
+      expect(next.minute, later.minute);
     });
 
     test('one-time alarm earlier today rolls to the next occurrence', () {
