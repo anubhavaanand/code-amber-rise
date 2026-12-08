@@ -10,6 +10,7 @@ import 'screens/nap_timer_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/sleep_history_screen.dart';
+import 'services/log.dart';
 import 'services/preset_service.dart';
 import 'services/sleep_tracking_service.dart';
 import 'theme/app_theme.dart';
@@ -73,7 +74,7 @@ class _RiseAppState extends State<RiseApp> with WidgetsBindingObserver {
       }
     } catch (e) {
       // Channel not set up yet on native side, ignore
-      print('No initial intent available: $e');
+      logDebug('No initial intent available: $e');
     }
   }
 
