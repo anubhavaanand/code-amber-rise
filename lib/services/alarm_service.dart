@@ -46,7 +46,7 @@ class AlarmService {
       
       logDebug('✅ Alarm ${alarm.id} scheduled for ${alarm.timeString}');
     } catch (e) {
-      logDebug('❌ Error scheduling alarm: $e');
+      logError('❌ Error scheduling alarm: $e');
       rethrow;
     }
   }
@@ -57,7 +57,7 @@ class AlarmService {
       await _channel.invokeMethod('cancelAlarm', {'alarmId': alarmId});
       logDebug('🔕 Alarm $alarmId cancelled');
     } catch (e) {
-      logDebug('❌ Error cancelling alarm: $e');
+      logError('❌ Error cancelling alarm: $e');
     }
   }
   
@@ -128,7 +128,7 @@ class AlarmService {
     try {
       await _channel.invokeMethod('stopSleepTracking');
     } catch (e) {
-      logDebug('❌ Error stopping sleep tracking: $e');
+      logError('❌ Error stopping sleep tracking: $e');
     }
   }
 
@@ -201,7 +201,7 @@ class AlarmService {
         await _isar!.alarmStats.put(stats);
       });
     } catch (e) {
-      logDebug('❌ Error recording alarm stats: $e');
+      logError('❌ Error recording alarm stats: $e');
     }
   }
 
@@ -210,7 +210,7 @@ class AlarmService {
     try {
       await _channel.invokeMethod('stopAlarm');
     } catch (e) {
-      logDebug('❌ Error stopping alarm: $e');
+      logError('❌ Error stopping alarm: $e');
     }
   }
   
@@ -239,6 +239,15 @@ class AlarmService {
     }
   }
   
+  /// The same wall-clock time on the next calendar day.
+  ///
+  /// `Duration(days: 1)` is elapsed-time addition, which lands on the wrong
+  /// wall-clock time across DST transitions (23:30 on a fall-back day, 01:30
+  /// on a spring-forward day). Alarms are wall-clock schedules, so move the
+  /// date and keep the time.
+  static DateTime nextCalendarDay(DateTime time) =>
+      DateTime(time.year, time.month, time.day + 1, time.hour, time.minute);
+
   /// Calculate next alarm time (considering repeat days)
   static DateTime calculateNextAlarmTime(Alarm alarm) {
     final now = DateTime.now();
@@ -249,10 +258,10 @@ class AlarmService {
       alarm.time.hour,
       alarm.time.minute,
     );
-    
+
     // If alarm time has passed today, move to tomorrow
     if (alarmTime.isBefore(now)) {
-      alarmTime = alarmTime.add(const Duration(days: 1));
+      alarmTime = nextCalendarDay(alarmTime);
     }
     
     // If no repeat days, return the calculated time
@@ -266,7 +275,7 @@ class AlarmService {
       if (alarm.repeatDays.contains(weekday)) {
         return alarmTime;
       }
-      alarmTime = alarmTime.add(const Duration(days: 1));
+      alarmTime = nextCalendarDay(alarmTime);
     }
     
     return alarmTime;

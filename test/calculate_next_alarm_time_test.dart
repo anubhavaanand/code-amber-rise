@@ -26,13 +26,17 @@ void main() {
       // two hours of the day, now + 2h wraps to tomorrow's wall-clock time,
       // so an alarm built on today's date is already in the past and must
       // correctly roll forward one day.
-      final expected =
-          todayAt.isAfter(now) ? todayAt : todayAt.add(const Duration(days: 1));
+      // Derive the expectation with calendar-day arithmetic, not elapsed-time
+      // addition: on DST transition days now + 2h and a rolled-over alarm do
+      // not share a wall-clock hour, so asserting later.hour directly fails.
+      final expected = todayAt.isAfter(now)
+          ? todayAt
+          : AlarmService.nextCalendarDay(todayAt);
       expect(next.year, expected.year);
       expect(next.month, expected.month);
       expect(next.day, expected.day);
-      expect(next.hour, later.hour);
-      expect(next.minute, later.minute);
+      expect(next.hour, expected.hour);
+      expect(next.minute, expected.minute);
     });
 
     test('one-time alarm earlier today rolls to the next occurrence', () {

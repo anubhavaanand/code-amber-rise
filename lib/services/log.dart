@@ -10,3 +10,12 @@ void logDebug(String message) {
     debugPrint('[rise] $message');
   }
 }
+
+/// Logs an error in every build, including release.
+///
+/// Used on paths that swallow an exception (e.g. a failed native alarm call):
+/// gating those on [kDebugMode] would leave a release build with no logcat
+/// trace when the OS alarm is left scheduled or ringing.
+void logError(String message) {
+  debugPrint('[rise] $message');
+}

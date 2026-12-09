@@ -72,10 +72,12 @@ Desktop.ini
 *.iws
 .idea/
 
-# VS Code (keep shared configs, ignore personal)
-.vscode/*
-!.vscode/extensions.json
-!.vscode/settings.json.example
+# VS Code: ignore personal settings in every .vscode/ at any depth, but keep
+# the two shared configs at the repo root. A directory-level ignore cannot be
+# negated, so ignore the *contents* and re-include the root files.
+**/.vscode/**
+!/.vscode/extensions.json
+!/.vscode/settings.json.example
 *.code-workspace
 
 # ============================================

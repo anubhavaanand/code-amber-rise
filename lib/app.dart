@@ -74,7 +74,7 @@ class _RiseAppState extends State<RiseApp> with WidgetsBindingObserver {
       }
     } catch (e) {
       // Channel not set up yet on native side, ignore
-      logDebug('No initial intent available: $e');
+      logError('No initial intent available: $e');
     }
   }
 
