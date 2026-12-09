@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
 import '../models/alarm.dart';
 import '../models/alarm_stats.dart';
+import 'log.dart';
 
 class AlarmService {
   static const MethodChannel _channel = MethodChannel('com.rise.app.alarm');
@@ -43,9 +44,9 @@ class AlarmService {
         'smartAlarmWindowMinutes': alarm.smartAlarmWindowMinutes,
       });
       
-      print('✅ Alarm ${alarm.id} scheduled for ${alarm.timeString}');
+      logDebug('✅ Alarm ${alarm.id} scheduled for ${alarm.timeString}');
     } catch (e) {
-      print('❌ Error scheduling alarm: $e');
+      logError('❌ Error scheduling alarm: $e');
       rethrow;
     }
   }
@@ -54,9 +55,9 @@ class AlarmService {
   static Future<void> cancelAlarm(int alarmId) async {
     try {
       await _channel.invokeMethod('cancelAlarm', {'alarmId': alarmId});
-      print('🔕 Alarm $alarmId cancelled');
+      logDebug('🔕 Alarm $alarmId cancelled');
     } catch (e) {
-      print('❌ Error cancelling alarm: $e');
+      logError('❌ Error cancelling alarm: $e');
     }
   }
   
@@ -94,7 +95,7 @@ class AlarmService {
         .isEnabledEqualTo(true)
         .findAll();
     
-    print('🔄 Rescheduling ${alarms.length} active alarms...');
+    logDebug('🔄 Rescheduling ${alarms.length} active alarms...');
     
     for (final alarm in alarms) {
       await scheduleAlarm(alarm);
@@ -127,7 +128,7 @@ class AlarmService {
     try {
       await _channel.invokeMethod('stopSleepTracking');
     } catch (e) {
-      print('❌ Error stopping sleep tracking: $e');
+      logError('❌ Error stopping sleep tracking: $e');
     }
   }
 
@@ -200,7 +201,7 @@ class AlarmService {
         await _isar!.alarmStats.put(stats);
       });
     } catch (e) {
-      print('❌ Error recording alarm stats: $e');
+      logError('❌ Error recording alarm stats: $e');
     }
   }
 
@@ -209,7 +210,7 @@ class AlarmService {
     try {
       await _channel.invokeMethod('stopAlarm');
     } catch (e) {
-      print('❌ Error stopping alarm: $e');
+      logError('❌ Error stopping alarm: $e');
     }
   }
   
@@ -222,7 +223,7 @@ class AlarmService {
         
       case 'alarmTriggered':
         final alarmId = call.arguments['alarmId'] as int;
-        print('🔔 Alarm $alarmId triggered from native');
+        logDebug('🔔 Alarm $alarmId triggered from native');
         // Update last triggered time
         final alarm = await _isar!.alarms.get(alarmId);
         if (alarm != null) {
@@ -234,10 +235,19 @@ class AlarmService {
         break;
         
       default:
-        print('Unknown method call: ${call.method}');
+        logDebug('Unknown method call: ${call.method}');
     }
   }
   
+  /// The same wall-clock time on the next calendar day.
+  ///
+  /// `Duration(days: 1)` is elapsed-time addition, which lands on the wrong
+  /// wall-clock time across DST transitions (23:30 on a fall-back day, 01:30
+  /// on a spring-forward day). Alarms are wall-clock schedules, so move the
+  /// date and keep the time.
+  static DateTime nextCalendarDay(DateTime time) =>
+      DateTime(time.year, time.month, time.day + 1, time.hour, time.minute);
+
   /// Calculate next alarm time (considering repeat days)
   static DateTime calculateNextAlarmTime(Alarm alarm) {
     final now = DateTime.now();
@@ -248,10 +258,10 @@ class AlarmService {
       alarm.time.hour,
       alarm.time.minute,
     );
-    
+
     // If alarm time has passed today, move to tomorrow
     if (alarmTime.isBefore(now)) {
-      alarmTime = alarmTime.add(const Duration(days: 1));
+      alarmTime = nextCalendarDay(alarmTime);
     }
     
     // If no repeat days, return the calculated time
@@ -265,7 +275,7 @@ class AlarmService {
       if (alarm.repeatDays.contains(weekday)) {
         return alarmTime;
       }
-      alarmTime = alarmTime.add(const Duration(days: 1));
+      alarmTime = nextCalendarDay(alarmTime);
     }
     
     return alarmTime;
