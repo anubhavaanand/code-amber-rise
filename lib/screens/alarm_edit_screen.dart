@@ -125,7 +125,6 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
       ..repeatDays = (_repeatDays.toList()..sort())
       ..soundPath = _selectedSound
       ..vibrate = _vibrate
-      ..isEnabled = true
       ..smartAlarmEnabled = _smartAlarm
       ..smartAlarmWindowMinutes = _smartWindow
       ..gentleWakeEnabled = _gentleWake
