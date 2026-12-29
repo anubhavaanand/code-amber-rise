@@ -1,6 +1,5 @@
 # ============================================
 # RISE - GITIGNORE
-# Professional deployment configuration
 # ============================================
 
 # ============================================
@@ -14,40 +13,27 @@
 .env.production
 !.env.example
 
-# API Keys & Secrets
-secrets/
+# API keys & secrets (any depth)
 **/secrets/
-api_keys.dart
 **/api_keys.dart
-config/secrets.dart
 **/config/secrets.dart
-lib/config/secrets.dart
-lib/config/api_keys.dart
 
 # Firebase & Google Services
-google-services.json
 **/google-services.json
-GoogleService-Info.plist
 **/GoogleService-Info.plist
-firebase_options.dart
 **/firebase_options.dart
 
 # ============================================
 # 🔑 SIGNING & KEYSTORES (DEPLOYMENT)
 # ============================================
-# Android Keystores
+# Android keystores
 *.jks
 *.keystore
-upload-keystore.jks
-release.keystore
-debug.keystore
-key.properties
-keystore.properties
-signing.properties
 **/key.properties
 **/keystore.properties
+signing.properties
 
-# iOS Signing
+# iOS signing
 *.p12
 *.cer
 *.mobileprovision
@@ -57,17 +43,8 @@ ExportOptions.plist
 # ============================================
 # 💻 LOCAL DEVELOPMENT
 # ============================================
-# Local properties (SDK paths, etc.)
-local.properties
+# Local properties (SDK paths, etc.) — android/ has its own .gitignore too
 **/local.properties
-android/local.properties
-
-# Personal IDE configs
-.vscode/settings.json
-.vscode/launch.json
-.idea/workspace.xml
-.idea/tasks.xml
-.idea/*.iml
 
 # ============================================
 # 🗂️ MISCELLANEOUS
@@ -95,10 +72,13 @@ Desktop.ini
 *.iws
 .idea/
 
-# VS Code (keep shared configs, ignore personal)
-.vscode/
-!.vscode/extensions.json
-!.vscode/settings.json.example
+# VS Code: ignore personal settings in every .vscode/ at any depth, but keep
+# the two shared configs at the repo root. A directory-level ignore cannot be
+# negated, so ignore the *contents* and re-include the root files.
+**/.vscode/**
+!/.vscode/extensions.json
+!/.vscode/settings.json.example
+*.code-workspace
 
 # ============================================
 # 🎯 FLUTTER/DART BUILD
@@ -111,7 +91,6 @@ Desktop.ini
 .packages
 .pub-cache/
 .pub/
-/build/
 **/build/
 
 # Symbolication related
@@ -139,15 +118,14 @@ docs/brand/README.md
 /android/.gradle/
 /android/app/.gradle/
 /android/captures/
-/android/.idea/
 /android/.cxx/
 /android/app/.cxx/
 *.apk
 *.aab
 !app-release.apk
 
-# Isar database files (generated at runtime)
-# Isar generated code is committed so a fresh clone builds without codegen.
+# Isar database files (generated at runtime).
+# Isar *generated code* is committed so a fresh clone builds without codegen.
 *.isar
 *.isar.lock
 
@@ -208,7 +186,6 @@ docs/brand/README.md
 # ============================================
 # 📊 LOGS & DEBUGGING
 # ============================================
-*.log
 *.tmp
 *.bak
 *~
@@ -239,17 +216,14 @@ test-results/
 # ============================================
 # 🗄️ DATABASE & CACHE
 # ============================================
-# SQLite & Isar databases
+# SQLite databases (Isar runtime files are listed in the Android block)
 *.db
 *.sqlite
 *.sqlite3
-*.isar
-*.isar.lock
 
 # Cache directories
 .cache/
 __pycache__/
-*.pyc
 
 # ============================================
 # 📱 APP BUNDLES & BINARIES
@@ -262,8 +236,8 @@ __pycache__/
 # ============================================
 # 🔧 GENERATED CODE (REBUILD LOCALLY)
 # ============================================
-# Isar generated
-# Keep in git for CI, uncomment if you prefer local generation only
+# Isar generated *.g.dart is committed so a fresh clone builds without
+# running build_runner. Uncomment to switch to local-only generation:
 # *.g.dart
 
 # ============================================
@@ -281,12 +255,3 @@ scratch/
 security_scan/
 vulnerability_report/
 *.sarif
-
-# ============================================
-# 🖥️ WORKSPACE & IDE
-# ============================================
-*.code-workspace
-.idea/
-.vscode/
-*.iml
-.DS_Store
