@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 import '../widgets/next_alarm_card.dart';
 import '../widgets/rise_ui.dart';
 import 'alarm_edit_screen.dart';
+import 'night_clock_screen.dart';
 
 /// The Alarms tab.
 ///
@@ -102,6 +103,18 @@ class _AlarmsTabState extends State<AlarmsTab> {
     await _load();
   }
 
+  // Open the night clock rather than pushing the root route (#114): pushing '/'
+  // stacked another HomeShell on top of the current one.
+  Future<void> _openTracking() async {
+    await Navigator.of(context).push(
+      CupertinoPageRoute(
+        builder: (_) => const NightClockScreen(),
+        fullscreenDialog: true,
+      ),
+    );
+    await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) return const RiseLoading();
@@ -126,6 +139,7 @@ class _AlarmsTabState extends State<AlarmsTab> {
           tracking: _tracking,
           bedtimeHour: _bedtimeHour,
           bedtimeMinute: _bedtimeMinute,
+          onOpen: _openTracking,
         ),
         const RiseSectionHeader('Alarms'),
         if (_alarms.isEmpty)
@@ -338,11 +352,13 @@ class _TonightCard extends StatelessWidget {
     required this.tracking,
     required this.bedtimeHour,
     required this.bedtimeMinute,
+    required this.onOpen,
   });
 
   final bool tracking;
   final int bedtimeHour;
   final int bedtimeMinute;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -356,7 +372,7 @@ class _TonightCard extends StatelessWidget {
           iconColor: tracking ? AppColors.teal : AppColors.onSurfaceVariant,
           title: tracking ? 'Tracking tonight' : 'Not tracking',
           subtitle: 'Suggested bedtime $hh:$mm',
-          onTap: () => Navigator.of(context).pushNamed('/'),
+          onTap: onOpen,
         ),
       ],
     );

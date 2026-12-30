@@ -62,8 +62,13 @@ class _RiseAppState extends State<RiseApp> with WidgetsBindingObserver {
   void _setupIntentChannel() {
     _intentChannel.setMethodCallHandler((call) async {
       if (call.method == 'launchAlarm') {
-        final alarmData = Map<String, dynamic>.from(call.arguments);
-        _navigateToAlarmRing(alarmData);
+        // Validate the payload shape (#170). A null or non-map argument would
+        // otherwise throw inside the handler, which tears down the channel and
+        // breaks every later native-to-Dart alarm delivery for the session.
+        final alarmData = _asAlarmData(call.arguments);
+        if (alarmData != null) {
+          _navigateToAlarmRing(alarmData);
+        }
       }
     });
   }
@@ -72,13 +77,26 @@ class _RiseAppState extends State<RiseApp> with WidgetsBindingObserver {
   Future<void> _checkInitialIntent() async {
     try {
       final result = await _intentChannel.invokeMethod('getInitialIntent');
-      if (result != null) {
-        _pendingAlarmData = Map<String, dynamic>.from(result);
+      final alarmData = _asAlarmData(result);
+      if (alarmData != null) {
+        _pendingAlarmData = alarmData;
       }
     } catch (e) {
       // Channel not set up yet on native side, ignore
       logError('No initial intent available: $e');
     }
+  }
+
+  /// Coerces a raw platform argument into alarm data, or null when it is not a
+  /// usable map. Never throws, so a malformed intent cannot break the channel.
+  static Map<String, dynamic>? _asAlarmData(Object? arguments) {
+    if (arguments is Map) {
+      return arguments.cast<String, dynamic>();
+    }
+    if (arguments != null) {
+      logError('Ignoring malformed alarm intent: ${arguments.runtimeType}');
+    }
+    return null;
   }
 
   /// Navigate to alarm ring screen with parameters
