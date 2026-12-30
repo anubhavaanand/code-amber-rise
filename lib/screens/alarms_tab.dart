@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:isar/isar.dart';
 
 import '../models/alarm.dart';
@@ -7,15 +7,14 @@ import '../services/alarm_service.dart';
 import '../services/sleep_tracking_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/next_alarm_card.dart';
+import '../widgets/rise_ui.dart';
 import 'alarm_edit_screen.dart';
 
 /// The Alarms tab.
 ///
-/// Answers "what will wake me, and when?" - and, because the sleep data lives
-/// here too, "how did last night go?" The layout is a card feed rather than a
-/// plain list: each card is a self-contained summary that either expands or
-/// navigates, which is the pattern the reference implementation uses for its
-/// dashboard.
+/// Answers "what will wake me, and when?" — and, because the sleep data lives
+/// here too, "how did last night go?" The layout is a grouped card feed:
+/// each card is a self-contained summary that either expands or navigates.
 class AlarmsTab extends StatefulWidget {
   const AlarmsTab({super.key, required this.isar});
 
@@ -74,6 +73,7 @@ class _AlarmsTabState extends State<AlarmsTab> {
   }
 
   Future<void> _toggle(Alarm alarm) async {
+    riseHaptic();
     await AlarmService.toggleAlarm(alarm);
     await _load();
   }
@@ -82,7 +82,7 @@ class _AlarmsTabState extends State<AlarmsTab> {
     final target = alarm ??
         Alarm.create(time: DateTime.now().add(const Duration(hours: 8)));
     await Navigator.of(context).push(
-      MaterialPageRoute(
+      CupertinoPageRoute(
         builder: (_) => AlarmEditScreen(isar: widget.isar, alarm: target),
       ),
     );
@@ -91,80 +91,50 @@ class _AlarmsTabState extends State<AlarmsTab> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
+    if (_loading) return const RiseLoading();
 
     final next = _nextAlarm;
 
-    return RefreshIndicator(
+    return RiseRefreshView(
       onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-        children: [
-          if (next != null)
-            NextAlarmCard(
-              alarm: next,
-              onToggle: () => _toggle(next),
-              onEdit: () => _edit(next),
-            )
-          else
-            _EmptyNextAlarm(onTap: () => _edit(null)),
-
-          const _SectionHeader('Last night'),
-          _LastNightCard(record: _lastNight),
-
-          const _SectionHeader('Tonight'),
-          _TonightCard(
-            tracking: _tracking,
-            bedtimeHour: _bedtimeHour,
-            bedtimeMinute: _bedtimeMinute,
+      children: [
+        if (next != null)
+          NextAlarmCard(
+            alarm: next,
+            onToggle: () => _toggle(next),
+            onEdit: () => _edit(next),
+          )
+        else
+          _EmptyNextAlarm(onTap: () => _edit(null)),
+        const RiseSectionHeader('Last night'),
+        _LastNightCard(record: _lastNight),
+        const RiseSectionHeader('Tonight'),
+        _TonightCard(
+          tracking: _tracking,
+          bedtimeHour: _bedtimeHour,
+          bedtimeMinute: _bedtimeMinute,
+        ),
+        const RiseSectionHeader('Alarms'),
+        if (_alarms.isEmpty)
+          _NoAlarms(onTap: () => _edit(null))
+        else
+          RiseGroupedList(
+            children: [
+              for (final alarm in _alarms)
+                _AlarmRow(
+                  alarm: alarm,
+                  onToggle: () => _toggle(alarm),
+                  onEdit: () => _edit(alarm),
+                ),
+            ],
           ),
-
-          const _SectionHeader('Alarms'),
-          if (_alarms.isEmpty)
-            _NoAlarms(onTap: () => _edit(null))
-          else
-            ..._alarms.map(
-              (alarm) => _AlarmRow(
-                alarm: alarm,
-                onToggle: () => _toggle(alarm),
-                onEdit: () => _edit(alarm),
-              ),
-            ),
-        ],
-      ),
+      ],
     );
   }
 
-  int get _bedtimeHour {
-    final hour = _lastNight?.bedTime.hour;
-    return hour ?? 23;
-  }
+  int get _bedtimeHour => _lastNight?.bedTime.hour ?? 23;
 
   int get _bedtimeMinute => _lastNight?.bedTime.minute ?? 0;
-}
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader(this.title);
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-      child: Text(
-        title.toUpperCase(),
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 1.1,
-          color: AppColors.onSurfaceVariant,
-        ),
-      ),
-    );
-  }
 }
 
 class _LastNightCard extends StatelessWidget {
@@ -174,13 +144,33 @@ class _LastNightCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     if (record == null) {
-      return const _EmptyCard(
-        icon: Icons.bedtime_outlined,
-        title: 'No sleep recorded yet',
-        subtitle: 'Start tracking tonight to see it here.',
+      return RiseCard(
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          children: [
+            const Icon(
+              CupertinoIcons.moon_stars,
+              color: AppColors.onSurfaceVariant,
+              size: 22,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('No sleep recorded yet', style: AppType.body),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Start tracking tonight to see it here.',
+                    style: AppType.footnote
+                        .copyWith(color: AppColors.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       );
     }
 
@@ -188,54 +178,44 @@ class _LastNightCard extends StatelessWidget {
     final h = total ~/ 60;
     final m = total % 60;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  '$h',
-                  style: theme.textTheme.displaySmall
-                      ?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text('h', style: theme.textTheme.titleMedium),
-                ),
-                const SizedBox(width: 2),
-                Text(
-                  '$m',
-                  style: theme.textTheme.displaySmall
-                      ?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text('m', style: theme.textTheme.titleMedium),
-                ),
-                const Spacer(),
-                _QualityBadge(score: record!.sleepQuality),
-              ],
-            ),
-            const SizedBox(height: 16),
-            _PhaseBar(record: record!),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                _Legend(color: AppColors.phaseDeep, label: 'Deep'),
-                const SizedBox(width: 14),
-                _Legend(color: AppColors.phaseLight, label: 'Light'),
-                const SizedBox(width: 14),
-                _Legend(color: AppColors.phaseRem, label: 'REM'),
-                const SizedBox(width: 14),
-                _Legend(color: AppColors.phaseAwake, label: 'Awake'),
-              ],
-            ),
-          ],
-        ),
+    return RiseCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text('$h', style: AppType.title1),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text('h', style: AppType.headline),
+              ),
+              const SizedBox(width: 2),
+              Text('$m', style: AppType.title1),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text('m', style: AppType.headline),
+              ),
+              const Spacer(),
+              _QualityBadge(score: record!.sleepQuality),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _PhaseBar(record: record!),
+          const SizedBox(height: 12),
+          const Row(
+            children: [
+              _Legend(color: AppColors.phaseDeep, label: 'Deep'),
+              SizedBox(width: 14),
+              _Legend(color: AppColors.phaseLight, label: 'Light'),
+              SizedBox(width: 14),
+              _Legend(color: AppColors.phaseRem, label: 'REM'),
+              SizedBox(width: 14),
+              _Legend(color: AppColors.phaseAwake, label: 'Awake'),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -263,11 +243,7 @@ class _QualityBadge extends StatelessWidget {
       ),
       child: Text(
         '$score',
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
-          color: color,
-        ),
+        style: AppType.footnoteSemibold.copyWith(color: color),
       ),
     );
   }
@@ -288,18 +264,18 @@ class _PhaseBar extends StatelessWidget {
 
     if (total <= 0) {
       return Container(
-        height: 12,
+        height: 10,
         decoration: BoxDecoration(
           color: AppColors.surfaceHigh,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(5),
         ),
       );
     }
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(5),
       child: SizedBox(
-        height: 12,
+        height: 10,
         child: Row(
           children: [
             _seg(deep / total, AppColors.phaseDeep),
@@ -314,7 +290,7 @@ class _PhaseBar extends StatelessWidget {
 
   Widget _seg(double fraction, Color color) => Expanded(
         flex: (fraction * 1000).round().clamp(1, 1000),
-        child: Container(color: color),
+        child: ColoredBox(color: color),
       );
 }
 
@@ -330,14 +306,14 @@ class _Legend extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 8,
-          height: 8,
+          width: 7,
+          height: 7,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 5),
         Text(
           label,
-          style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
+          style: AppType.caption2.copyWith(color: AppColors.onSurfaceVariant),
         ),
       ],
     );
@@ -357,25 +333,19 @@ class _TonightCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final hh = bedtimeHour.toString().padLeft(2, '0');
     final mm = bedtimeMinute.toString().padLeft(2, '0');
 
-    return Card(
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-        leading: Icon(
-          tracking ? Icons.sensors : Icons.sensors_off,
-          color: tracking ? AppColors.teal : AppColors.onSurfaceVariant,
+    return RiseGroupedList(
+      children: [
+        RiseRow(
+          icon: tracking ? CupertinoIcons.moon_stars : CupertinoIcons.moon,
+          iconColor: tracking ? AppColors.teal : AppColors.onSurfaceVariant,
+          title: tracking ? 'Tracking tonight' : 'Not tracking',
+          subtitle: 'Suggested bedtime $hh:$mm',
+          onTap: () => Navigator.of(context).pushNamed('/'),
         ),
-        title: Text(tracking ? 'Tracking tonight' : 'Not tracking'),
-        subtitle: Text(
-          'Suggested bedtime $hh:$mm',
-          style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 12.5),
-        ),
-        trailing: Icon(Icons.chevron_right, color: AppColors.onSurfaceVariant),
-        onTap: () => Navigator.of(context).pushNamed('/'),
-      ),
+      ],
     );
   }
 }
@@ -393,46 +363,59 @@ class _AlarmRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        leading: Text(alarm.missionType.icon, style: const TextStyle(fontSize: 20)),
-        title: Row(
+    return CupertinoButton(
+      padding: EdgeInsets.zero,
+      minimumSize: const Size(double.infinity, 60),
+      pressedOpacity: 0.55,
+      onPressed: onEdit,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
           children: [
-            Text(
-              alarm.timeString,
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w600,
-                color: alarm.isEnabled
-                    ? AppColors.onSurface
-                    : AppColors.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(width: 10),
+            Text(alarm.missionType.icon, style: const TextStyle(fontSize: 19)),
+            const SizedBox(width: 14),
             Expanded(
-              child: Text(
-                alarm.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.onSurfaceVariant,
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        alarm.timeString,
+                        style: AppType.title3.copyWith(
+                          color: alarm.isEnabled
+                              ? AppColors.onSurface
+                              : AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          alarm.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.footnote.copyWith(
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    alarm.repeatDaysString,
+                    style: AppType.caption1.copyWith(
+                      color: AppColors.onSurfaceFaint,
+                    ),
+                  ),
+                ],
               ),
             ),
+            const SizedBox(width: 8),
+            RiseSwitch(value: alarm.isEnabled, onChanged: (_) => onToggle()),
           ],
         ),
-        subtitle: Text(
-          alarm.repeatDaysString,
-          style: TextStyle(fontSize: 11.5, color: AppColors.onSurfaceFaint),
-        ),
-        trailing: Switch(
-          value: alarm.isEnabled,
-          onChanged: (_) => onToggle(),
-        ),
-        onTap: onEdit,
       ),
     );
   }
@@ -445,30 +428,34 @@ class _EmptyNextAlarm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppColors.radiusCard),
+    return RiseCard(
+      clip: true,
+      child: CupertinoButton(
+        padding: EdgeInsets.zero,
+        minimumSize: const Size(double.infinity, 92),
+        pressedOpacity: 0.6,
+        onPressed: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Icon(Icons.alarm_add, color: AppColors.primary, size: 22),
+                  const Icon(
+                    CupertinoIcons.alarm,
+                    color: AppColors.primary,
+                    size: 22,
+                  ),
                   const SizedBox(width: 10),
-                  Text('No alarm set', style: theme.textTheme.titleMedium),
+                  Text('No alarm set', style: AppType.headline),
                 ],
               ),
               const SizedBox(height: 6),
               Text(
                 'Set one and Rise will make sure you are awake for it.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.onSurfaceVariant,
-                ),
+                style: AppType.footnote
+                    .copyWith(color: AppColors.onSurfaceVariant),
               ),
             ],
           ),
@@ -490,50 +477,7 @@ class _NoAlarms extends StatelessWidget {
       child: Center(
         child: Text(
           'No alarms yet',
-          style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13),
-        ),
-      ),
-    );
-  }
-}
-
-class _EmptyCard extends StatelessWidget {
-  const _EmptyCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          children: [
-            Icon(icon, color: AppColors.onSurfaceVariant, size: 22),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: const TextStyle(fontSize: 14.5)),
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          style: AppType.footnote.copyWith(color: AppColors.onSurfaceVariant),
         ),
       ),
     );

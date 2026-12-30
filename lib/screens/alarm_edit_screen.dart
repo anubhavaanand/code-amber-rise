@@ -1,18 +1,19 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart' show TimeOfDay, Tooltip;
 import 'package:isar/isar.dart';
 
 import '../models/alarm.dart';
 import '../services/alarm_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/rise_button.dart';
+import '../widgets/rise_ui.dart';
 import '../widgets/wheel_time_picker.dart';
 
 /// Create or edit one alarm.
 ///
 /// Information architecture follows docs/product-design.md: the six settings
 /// people actually change are visible, everything else is behind "Advanced".
-/// The label is editable inside the collapsing toolbar, so naming an alarm
-/// never needs a dialog.
+/// The time is the large title so it collapses into the toolbar; the label is
+/// an inline text field right under it, so naming an alarm never needs a dialog.
 class AlarmEditScreen extends StatefulWidget {
   const AlarmEditScreen({
     super.key,
@@ -37,6 +38,14 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
   ];
 
   static const _weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  static const _difficultyNames = [
+    '',
+    'Gentle',
+    'Easy',
+    'Normal',
+    'Hard',
+    'Brutal',
+  ];
 
   late TextEditingController _labelController;
   late TimeOfDay _selectedTime;
@@ -140,118 +149,96 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
   }
 
   Future<void> _delete() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showRiseConfirm(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete this alarm?'),
-        content: const Text('This cannot be undone.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+      title: 'Delete this alarm?',
+      message: 'This cannot be undone.',
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Delete',
+      destructive: true,
     );
 
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     await AlarmService.deleteAlarm(widget.alarm);
     if (mounted) Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      body: CustomScrollView(
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.background,
+      child: CustomScrollView(
+        physics: const BouncingScrollPhysics(),
         slivers: [
-          SliverAppBar(
-            pinned: true,
-            expandedHeight: 208,
-            backgroundColor: AppColors.background,
-            surfaceTintColor: Colors.transparent,
-            title: ValueListenableBuilder(
-              valueListenable: _labelController,
-              // Scoped rebuild: only this text updates per keystroke, not the
-              // whole scroll view. This was the source of the typing lag.
-              builder: (context, value, _) => Text(
-                value.text.isEmpty ? 'Alarm' : value.text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+          CupertinoSliverNavigationBar(
+            largeTitle: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _pickTime,
+              child: Text(_timeLabel),
+            ),
+            backgroundColor: AppColors.background.withValues(alpha: 0.86),
+            brightness: Brightness.dark,
+            enableBackgroundFilterBlur: true,
+            automaticBackgroundVisibility: true,
+            border: const Border(
+              bottom: BorderSide(
+                color: AppColors.outline,
+                width: AppColors.hairline,
               ),
             ),
-            actions: [
-              if (!_isNew)
-                IconButton(
-                  tooltip: 'Delete',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: _delete,
-                ),
-              IconButton(
-                tooltip: 'Save',
-                icon: _saving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.check),
-                onPressed: _save,
-              ),
-            ],
-            flexibleSpace: FlexibleSpaceBar(
-              background: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 56, 20, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    // Hero time: one tap to change.
-                    InkWell(
-                      onTap: _pickTime,
-                      borderRadius: BorderRadius.circular(16),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Text(
-                          _timeLabel,
-                          style: theme.textTheme.displayMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -1.5,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!_isNew)
+                  RiseNavAction(
+                    icon: CupertinoIcons.trash,
+                    tooltip: 'Delete',
+                    color: AppColors.error,
+                    onPressed: _delete,
+                  ),
+                Tooltip(
+                  message: 'Save',
+                  child: CupertinoButton(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    minimumSize: const Size(
+                      AppSizes.minTouchTarget,
+                      AppSizes.minTouchTarget,
+                    ),
+                    pressedOpacity: 0.5,
+                    onPressed: _save,
+                    child: _saving
+                        ? const CupertinoActivityIndicator(
+                            radius: 9,
+                            color: AppColors.primary,
+                          )
+                        : const Icon(
+                            CupertinoIcons.check_mark,
+                            size: 24,
+                            color: AppColors.primary,
                           ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    // Editable label, inside the toolbar.
-                    TextField(
-                      controller: _labelController,
-                      style: theme.textTheme.titleMedium,
-                      decoration: const InputDecoration(
-                        hintText: 'Alarm name',
-                        filled: false,
-                        isDense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
-
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _sectionLabel('Repeat', theme),
-                  const SizedBox(height: 10),
+                  CupertinoTextField(
+                    controller: _labelController,
+                    style: AppType.title2,
+                    placeholder: 'Alarm name',
+                    placeholderStyle:
+                        AppType.title2.copyWith(color: AppColors.onSurfaceFaint),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: const BoxDecoration(),
+                    cursorColor: AppColors.primary,
+                    maxLines: 1,
+                  ),
+                  const RiseSectionHeader('Repeat', top: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -259,67 +246,110 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
                         _DayChip(
                           label: _weekdays[i],
                           selected: _repeatDays.contains(i),
-                          onTap: () => setState(() {
-                            if (_repeatDays.contains(i)) {
-                              _repeatDays.remove(i);
-                            } else {
-                              _repeatDays.add(i);
-                            }
-                          }),
+                          onTap: () {
+                            riseHaptic();
+                            setState(() {
+                              if (_repeatDays.contains(i)) {
+                                _repeatDays.remove(i);
+                              } else {
+                                _repeatDays.add(i);
+                              }
+                            });
+                          },
                         ),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    _repeatSummary(),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.onSurfaceVariant,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      _repeatSummary(),
+                      style: AppType.footnote
+                          .copyWith(color: AppColors.onSurfaceVariant),
                     ),
                   ),
-
-                  const SizedBox(height: 28),
-                  _sectionLabel('Wake-up mission', theme),
-                  const SizedBox(height: 10),
+                  const RiseSectionHeader('Wake-up mission'),
                   _MissionPicker(
                     selected: _selectedMission,
-                    onSelected: (m) => setState(() => _selectedMission = m),
+                    onSelected: (m) {
+                      riseHaptic();
+                      setState(() => _selectedMission = m);
+                    },
                   ),
-
-                  const SizedBox(height: 28),
-                  _sectionLabel('Primary', theme),
-                  const SizedBox(height: 8),
-                  _SettingRow(
-                    icon: Icons.route_outlined,
-                    title: 'Difficulty',
-                    subtitle: _difficultyLabel(_difficulty),
-                    onTap: () => setState(
-                      () => _difficulty = _difficulty >= 5 ? 1 : _difficulty + 1,
-                    ),
+                  const RiseSectionHeader('Primary'),
+                  RiseGroupedList(
+                    children: [
+                      RiseRow(
+                        icon: CupertinoIcons.speedometer,
+                        title: 'Difficulty',
+                        value: _difficultyLabel(_difficulty),
+                        onTap: _pickDifficulty,
+                      ),
+                      RiseRow(
+                        icon: CupertinoIcons.music_note,
+                        title: 'Sound',
+                        value: _soundName(_selectedSound),
+                        onTap: _pickSound,
+                      ),
+                      RiseRow(
+                        icon: CupertinoIcons.waveform,
+                        title: 'Vibrate',
+                        showChevron: false,
+                        trailing: RiseSwitch(
+                          value: _vibrate,
+                          onChanged: (v) {
+                            riseHaptic();
+                            setState(() => _vibrate = v);
+                          },
+                        ),
+                      ),
+                    ],
                   ),
-                  _SettingRow(
-                    icon: Icons.music_note_outlined,
-                    title: 'Sound',
-                    subtitle: _soundName(_selectedSound),
-                    onTap: _pickSound,
-                  ),
-                  _SettingRow(
-                    icon: Icons.vibration,
-                    title: 'Vibrate',
-                    trailing: Switch(
-                      value: _vibrate,
-                      onChanged: (v) => setState(() => _vibrate = v),
-                    ),
-                  ),
-
                   const SizedBox(height: 20),
-                  _AdvancedToggle(
-                    expanded: _showAdvanced,
-                    onTap: () => setState(() => _showAdvanced = !_showAdvanced),
+                  RiseGroupedList(
+                    children: [
+                      CupertinoButton(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(
+                          double.infinity,
+                          AppSizes.rowHeight,
+                        ),
+                        pressedOpacity: 0.55,
+                        onPressed: () =>
+                            setState(() => _showAdvanced = !_showAdvanced),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            children: [
+                              Text('Advanced', style: AppType.body),
+                              const Spacer(),
+                              AnimatedRotation(
+                                turns: _showAdvanced ? 0.5 : 0,
+                                duration: AppMotion.adapt(
+                                  context,
+                                  AppMotion.small,
+                                ),
+                                child: const Icon(
+                                  CupertinoIcons.chevron_down,
+                                  size: 18,
+                                  color: AppColors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  // Small tier: 200ms, per the design brief's motion scale.
                   AnimatedCrossFade(
                     firstChild: const SizedBox(width: double.infinity),
-                    secondChild: _buildAdvanced(theme),
+                    secondChild: Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: _buildAdvanced(),
+                    ),
                     crossFadeState: _showAdvanced
                         ? CrossFadeState.showSecond
                         : CrossFadeState.showFirst,
@@ -334,88 +364,87 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
     );
   }
 
-  Widget _buildAdvanced(ThemeData theme) {
+  Widget _buildAdvanced() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 8),
-        _SettingRow(
-          icon: Icons.bedtime_outlined,
-          title: 'Smart alarm',
-          subtitle: 'Wake in light sleep, up to $_smartWindow min early',
-          trailing: Switch(
-            value: _smartAlarm,
-            onChanged: (v) => setState(() => _smartAlarm = v),
-          ),
-        ),
-        if (_smartAlarm)
-          _StepperRow(
-            label: 'Window',
-            value: '$_smartWindow min',
-            onMinus: () => setState(
-              () => _smartWindow = (_smartWindow - 5).clamp(0, 120),
+        RiseGroupedList(
+          children: [
+            RiseRow(
+              icon: CupertinoIcons.moon_stars,
+              title: 'Smart alarm',
+              subtitle: 'Wake in light sleep, up to $_smartWindow min early',
+              showChevron: false,
+              trailing: RiseSwitch(
+                value: _smartAlarm,
+                onChanged: (v) => setState(() => _smartAlarm = v),
+              ),
             ),
-            onPlus: () => setState(
-              () => _smartWindow = (_smartWindow + 5).clamp(0, 120),
+            if (_smartAlarm)
+              _StepperRow(
+                label: 'Window',
+                value: '$_smartWindow min',
+                onMinus: () => setState(
+                  () => _smartWindow = (_smartWindow - 5).clamp(0, 120),
+                ),
+                onPlus: () => setState(
+                  () => _smartWindow = (_smartWindow + 5).clamp(0, 120),
+                ),
+              ),
+            RiseRow(
+              icon: CupertinoIcons.speaker_3,
+              title: 'Gentle volume',
+              subtitle: 'Starts quiet and rises over ${_gentleSeconds}s',
+              showChevron: false,
+              trailing: RiseSwitch(
+                value: _gentleWake,
+                onChanged: (v) => setState(() => _gentleWake = v),
+              ),
             ),
-          ),
-        _SettingRow(
-          icon: Icons.graphic_eq,
-          title: 'Gentle volume',
-          subtitle: 'Starts quiet and rises over ${_gentleSeconds}s',
-          trailing: Switch(
-            value: _gentleWake,
-            onChanged: (v) => setState(() => _gentleWake = v),
-          ),
-        ),
-        if (_gentleWake)
-          _StepperRow(
-            label: 'Ramp',
-            value: '${_gentleSeconds}s',
-            onMinus: () => setState(
-              () => _gentleSeconds = (_gentleSeconds - 15).clamp(15, 300),
+            if (_gentleWake)
+              _StepperRow(
+                label: 'Ramp',
+                value: '${_gentleSeconds}s',
+                onMinus: () => setState(
+                  () => _gentleSeconds = (_gentleSeconds - 15).clamp(15, 300),
+                ),
+                onPlus: () => setState(
+                  () => _gentleSeconds = (_gentleSeconds + 15).clamp(15, 300),
+                ),
+              ),
+            _StepperRow(
+              label: 'Snooze length',
+              value: '$_snoozeMinutes min',
+              onMinus: () => setState(
+                () => _snoozeMinutes = (_snoozeMinutes - 1).clamp(1, 30),
+              ),
+              onPlus: () => setState(
+                () => _snoozeMinutes = (_snoozeMinutes + 1).clamp(1, 30),
+              ),
             ),
-            onPlus: () => setState(
-              () => _gentleSeconds = (_gentleSeconds + 15).clamp(15, 300),
+            _StepperRow(
+              label: 'Max snoozes',
+              value: '$_maxSnooze',
+              onMinus: () =>
+                  setState(() => _maxSnooze = (_maxSnooze - 1).clamp(0, 10)),
+              onPlus: () =>
+                  setState(() => _maxSnooze = (_maxSnooze + 1).clamp(0, 10)),
             ),
-          ),
-        _StepperRow(
-          label: 'Snooze length',
-          value: '$_snoozeMinutes min',
-          onMinus: () => setState(
-            () => _snoozeMinutes = (_snoozeMinutes - 1).clamp(1, 30),
-          ),
-          onPlus: () => setState(
-            () => _snoozeMinutes = (_snoozeMinutes + 1).clamp(1, 30),
-          ),
-        ),
-        _StepperRow(
-          label: 'Max snoozes',
-          value: '$_maxSnooze',
-          onMinus: () => setState(() => _maxSnooze = (_maxSnooze - 1).clamp(0, 10)),
-          onPlus: () => setState(() => _maxSnooze = (_maxSnooze + 1).clamp(0, 10)),
-        ),
-        _SettingRow(
-          icon: Icons.verified_user_outlined,
-          title: 'Wake-up check',
-          subtitle: 'Confirm you are awake after dismissing',
-          trailing: Switch(
-            value: _wakeUpCheck,
-            onChanged: (v) => setState(() => _wakeUpCheck = v),
-          ),
+            RiseRow(
+              icon: CupertinoIcons.checkmark_shield,
+              title: 'Wake-up check',
+              subtitle: 'Confirm you are awake after dismissing',
+              showChevron: false,
+              trailing: RiseSwitch(
+                value: _wakeUpCheck,
+                onChanged: (v) => setState(() => _wakeUpCheck = v),
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
-
-  Widget _sectionLabel(String text, ThemeData theme) => Text(
-        text.toUpperCase(),
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: AppColors.onSurfaceVariant,
-          letterSpacing: 0.8,
-          fontWeight: FontWeight.w600,
-        ),
-      );
 
   String _repeatSummary() {
     if (_repeatDays.isEmpty) return 'One time';
@@ -430,37 +459,33 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
     return sorted.map((d) => names[d]).join(', ');
   }
 
-  String _difficultyLabel(int d) {
-    const labels = ['', 'Gentle', 'Easy', 'Normal', 'Hard', 'Brutal'];
-    return labels[d.clamp(0, 5)];
+  String _difficultyLabel(int d) => _difficultyNames[d.clamp(0, 5)];
+
+  String _soundName(String id) => _alarmSounds
+      .firstWhere((s) => s['id'] == id, orElse: () => _alarmSounds.first)['name']!;
+
+  Future<void> _pickDifficulty() async {
+    final picked = await showRiseChoiceSheet<int>(
+      context: context,
+      title: 'Difficulty',
+      selected: _difficulty,
+      choices: [
+        for (var i = 1; i <= 5; i++)
+          RiseChoice(value: i, label: _difficultyNames[i]),
+      ],
+    );
+    if (picked != null) setState(() => _difficulty = picked);
   }
 
-  String _soundName(String id) =>
-      _alarmSounds.firstWhere((s) => s['id'] == id, orElse: () => _alarmSounds.first)['name']!;
-
   Future<void> _pickSound() async {
-    final picked = await showModalBottomSheet<String>(
+    final picked = await showRiseChoiceSheet<String>(
       context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final sound in _alarmSounds)
-              ListTile(
-                leading: Icon(
-                  _selectedSound == sound['id']
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
-                  color: _selectedSound == sound['id']
-                      ? AppColors.primary
-                      : AppColors.onSurfaceVariant,
-                ),
-                title: Text(sound['name']!),
-                onTap: () => Navigator.pop(context, sound['id']),
-              ),
-          ],
-        ),
-      ),
+      title: 'Sound',
+      selected: _selectedSound,
+      choices: [
+        for (final sound in _alarmSounds)
+          RiseChoice(value: sound['id']!, label: sound['name']!),
+      ],
     );
     if (picked != null) setState(() => _selectedSound = picked);
   }
@@ -479,25 +504,26 @@ class _DayChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
+    return CupertinoButton(
+      padding: EdgeInsets.zero,
+      minimumSize: const Size(40, 48),
+      pressedOpacity: 0.6,
+      onPressed: onTap,
       child: Container(
-        width: 38,
-        height: 38,
+        width: 36,
+        height: 36,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: selected ? AppColors.primary : AppColors.surfaceHigh,
           border: Border.all(
             color: selected ? AppColors.primary : AppColors.outline,
+            width: AppColors.hairline,
           ),
         ),
         child: Text(
           label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
+          style: AppType.footnoteSemibold.copyWith(
             color: selected ? AppColors.onPrimary : AppColors.onSurfaceVariant,
           ),
         ),
@@ -523,31 +549,39 @@ class _MissionPicker extends StatelessWidget {
         itemBuilder: (context, i) {
           final mission = MissionType.values[i];
           final isSelected = mission == selected;
-          return InkWell(
-            onTap: () => onSelected(mission),
-            borderRadius: BorderRadius.circular(16),
+          return CupertinoButton(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(84, 88),
+            pressedOpacity: 0.65,
+            onPressed: () => onSelected(mission),
             child: Container(
               width: 84,
+              height: 88,
               padding: const EdgeInsets.symmetric(vertical: 10),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                color: isSelected ? AppColors.primaryContainer : AppColors.surface,
+                borderRadius: BorderRadius.circular(AppColors.radiusButton),
+                color: isSelected
+                    ? AppColors.primaryContainer
+                    : AppColors.surface,
                 border: Border.all(
                   color: isSelected ? AppColors.primary : AppColors.outline,
+                  width: isSelected ? 1.5 : AppColors.hairline,
                 ),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(mission.icon, style: const TextStyle(fontSize: 24)),
+                  Text(
+                    mission.icon,
+                    style: const TextStyle(fontSize: 24),
+                  ),
                   const SizedBox(height: 6),
                   Text(
                     mission.displayName,
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 10.5,
+                    style: AppType.caption2.copyWith(
                       fontWeight: FontWeight.w600,
                       color: isSelected
                           ? AppColors.onPrimaryContainer
@@ -560,42 +594,6 @@ class _MissionPicker extends StatelessWidget {
           );
         },
       ),
-    );
-  }
-}
-
-class _SettingRow extends StatelessWidget {
-  const _SettingRow({
-    required this.icon,
-    required this.title,
-    this.subtitle,
-    this.trailing,
-    this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String? subtitle;
-  final Widget? trailing;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      leading: Icon(icon, color: AppColors.onSurfaceVariant, size: 20),
-      title: Text(title, style: const TextStyle(fontSize: 15)),
-      subtitle: subtitle == null
-          ? null
-          : Text(
-              subtitle!,
-              style: TextStyle(
-                fontSize: 12.5,
-                color: AppColors.onSurfaceVariant,
-              ),
-            ),
-      trailing: trailing,
-      onTap: onTap,
     );
   }
 }
@@ -615,89 +613,40 @@ class _StepperRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 44, top: 2, bottom: 2),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant),
-            ),
-          ),
-          _StepButton(icon: Icons.remove, onTap: onMinus),
-          SizedBox(
-            width: 76,
-            child: Text(
-              value,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-            ),
-          ),
-          _StepButton(icon: Icons.add, onTap: onPlus),
-        ],
-      ),
-    );
-  }
-}
-
-class _StepButton extends StatelessWidget {
-  const _StepButton({required this.icon, required this.onTap});
-
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        width: 30,
-        height: 30,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          color: AppColors.surfaceHigh,
-        ),
-        child: Icon(icon, size: 16, color: AppColors.onSurfaceVariant),
-      ),
-    );
-  }
-}
-
-class _AdvancedToggle extends StatelessWidget {
-  const _AdvancedToggle({required this.expanded, required this.onTap});
-
-  final bool expanded;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppSizes.rowHeight),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.only(left: 16, right: 8),
         child: Row(
           children: [
-            Text(
-              'Advanced',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.4,
-                color: AppColors.onSurfaceVariant,
+            Expanded(child: Text(label, style: AppType.body)),
+            RiseIconButton(
+              icon: CupertinoIcons.minus_circle,
+              size: 24,
+              color: AppColors.primary,
+              semanticLabel: 'Decrease $label',
+              onPressed: () {
+                riseHaptic();
+                onMinus();
+              },
+            ),
+            SizedBox(
+              width: 76,
+              child: Text(
+                value,
+                textAlign: TextAlign.center,
+                style: AppType.subhead.copyWith(fontWeight: FontWeight.w600),
               ),
             ),
-            const Spacer(),
-            AnimatedRotation(
-              turns: expanded ? 0.5 : 0,
-              duration: AppMotion.adapt(context, AppMotion.small),
-              child: Icon(
-                Icons.keyboard_arrow_down,
-                color: AppColors.onSurfaceVariant,
-              ),
+            RiseIconButton(
+              icon: CupertinoIcons.plus_circle,
+              size: 24,
+              color: AppColors.primary,
+              semanticLabel: 'Increase $label',
+              onPressed: () {
+                riseHaptic();
+                onPlus();
+              },
             ),
           ],
         ),

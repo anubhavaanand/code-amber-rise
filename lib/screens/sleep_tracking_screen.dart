@@ -1,11 +1,13 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:isar/isar.dart';
 import '../models/sleep_record.dart';
 import '../services/sleep_tracking_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/rise_button.dart';
+import '../widgets/rise_ui.dart';
 
 class SleepTrackingScreen extends StatefulWidget {
   final Isar isar;
@@ -55,7 +57,8 @@ class _SleepTrackingScreenState extends State<SleepTrackingScreen>
     _breathController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 4),
-    )..repeat(reverse: true);
+    );
+    _breathController.repeat(reverse: true);
 
     _breathAnimation = Tween<double>(begin: 0.8, end: 1.0).animate(
       CurvedAnimation(parent: _breathController, curve: Curves.easeInOut),
@@ -116,126 +119,88 @@ class _SleepTrackingScreenState extends State<SleepTrackingScreen>
   }
 
   void _showSleepSummary(SleepRecord record) {
-    showModalBottomSheet(
+    final qualityColor = Color(record.qualityColor);
+    showRiseDraggableSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) => DraggableScrollableSheet(
-        initialChildSize: 0.7,
-        minChildSize: 0.5,
-        maxChildSize: 0.9,
-        expand: false,
-        builder: (context, scrollController) => SingleChildScrollView(
-          controller: scrollController,
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
+      initialSize: 0.78,
+      minSize: 0.5,
+      maxSize: 0.94,
+      builder: (context, controller) => SingleChildScrollView(
+        controller: controller,
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+        child: Column(
+          children: [
+            // Quality score circle
+            Container(
+              width: 156,
+              height: 156,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    qualityColor.withValues(alpha: 0.3),
+                    CupertinoColors.transparent,
+                  ],
+                ),
+              ),
+              child: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      '${record.sleepQuality}%',
+                      style: AppType.largeTitle.copyWith(color: qualityColor),
+                    ),
+                    Text(
+                      record.qualityRating,
+                      style: AppType.subhead.copyWith(color: qualityColor),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 28),
+            RiseGroupedList(
+              separatorIndent: 54,
               children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.white24,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // Quality score circle
-                Container(
-                  width: 160,
-                  height: 160,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        Color(record.qualityColor).withOpacity(0.3),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          '${record.sleepQuality}%',
-                          style: TextStyle(
-                            color: Color(record.qualityColor),
-                            fontSize: 48,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Text(
-                          record.qualityRating,
-                          style: TextStyle(
-                            color: Color(record.qualityColor),
-                            fontSize: 18,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 32),
-
                 _buildSummaryRow(
-                  icon: Icons.bedtime,
+                  icon: CupertinoIcons.bed_double,
                   label: 'Sleep Duration',
                   value: record.sleepDurationString,
                 ),
                 _buildSummaryRow(
-                  icon: Icons.dark_mode,
+                  icon: CupertinoIcons.moon_fill,
                   label: 'Deep Sleep',
                   value: '${record.deepSleepMinutes}m',
-                  color: AppColors.surfaceHigh,
+                  color: AppColors.phaseDeep,
                 ),
                 _buildSummaryRow(
-                  icon: Icons.waves,
+                  icon: CupertinoIcons.waveform,
                   label: 'Light Sleep',
                   value: '${record.lightSleepMinutes}m',
-                  color: AppColors.primary,
+                  color: AppColors.phaseLight,
                 ),
                 _buildSummaryRow(
-                  icon: Icons.visibility,
+                  icon: CupertinoIcons.eye,
                   label: 'REM Sleep',
                   value: '${record.remSleepMinutes}m',
-                  color: AppColors.primary,
+                  color: AppColors.phaseRem,
                 ),
                 _buildSummaryRow(
-                  icon: Icons.remove_red_eye,
+                  icon: CupertinoIcons.clock,
                   label: 'Awake Time',
                   value: '${record.awakeMinutes}m',
                   color: AppColors.error,
                 ),
-
-                const SizedBox(height: 24),
-
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: AppColors.background,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: const Text(
-                      'Done',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
               ],
             ),
-          ),
+            const SizedBox(height: 24),
+            RiseButton.primary(
+              label: 'Done',
+              expand: true,
+              onPressed: () => Navigator.pop(context),
+            ),
+          ],
         ),
       ),
     );
@@ -248,26 +213,20 @@ class _SleepTrackingScreenState extends State<SleepTrackingScreen>
     Color color = AppColors.primary,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
-          Icon(icon, color: color, size: 24),
+          Icon(icon, color: color, size: 22),
           const SizedBox(width: 16),
-          Text(
-            label,
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.8),
-              fontSize: 16,
+          Expanded(
+            child: Text(
+              label,
+              style: AppType.body.copyWith(color: AppColors.onSurfaceVariant),
             ),
           ),
-          const Spacer(),
           Text(
             value,
-            style: TextStyle(
-              color: color,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
+            style: AppType.headline.copyWith(color: color),
           ),
         ],
       ),
@@ -277,20 +236,10 @@ class _SleepTrackingScreenState extends State<SleepTrackingScreen>
   @override
   Widget build(BuildContext context) {
     final isTracking = _state.isTracking;
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A0A14),
-      appBar: isTracking
-          ? null
-          : AppBar(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              title: const Text('Sleep Tracking'),
-              leading: IconButton(
-                icon: const Icon(Icons.arrow_back),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ),
-      body: SafeArea(
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.background,
+      navigationBar: isTracking ? null : const RiseNavBar(title: 'Sleep Tracking'),
+      child: SafeArea(
         child: isTracking ? _buildTrackingView() : _buildStartView(),
       ),
     );
@@ -309,31 +258,28 @@ class _SleepTrackingScreenState extends State<SleepTrackingScreen>
             builder: (context, child) => Transform.scale(
               scale: _breathAnimation.value,
               child: Container(
-                width: 200,
-                height: 200,
+                width: 180,
+                height: 180,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: RadialGradient(
                     colors: [
                       AppColors.surfaceHigh,
-                      AppColors.surfaceHigh.withOpacity(0.3),
-                      Colors.transparent,
+                      AppColors.surfaceHigh.withValues(alpha: 0.3),
+                      CupertinoColors.transparent,
                     ],
                     stops: const [0.3, 0.6, 1.0],
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.surfaceHigh.withOpacity(0.4),
+                      color: AppColors.surfaceHigh.withValues(alpha: 0.4),
                       blurRadius: 60,
                       spreadRadius: 20,
                     ),
                   ],
                 ),
                 child: const Center(
-                  child: Text(
-                    '🌙',
-                    style: TextStyle(fontSize: 80),
-                  ),
+                  child: Text('🌙', style: TextStyle(fontSize: 72)),
                 ),
               ),
             ),
@@ -342,54 +288,38 @@ class _SleepTrackingScreenState extends State<SleepTrackingScreen>
               .fadeIn(duration: 1.seconds)
               .scale(begin: const Offset(0.8, 0.8)),
 
-          const SizedBox(height: 48),
+          const SizedBox(height: 40),
 
-          const Text(
-            'Sleep Tracking',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 32,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+          Text('Sleep Tracking', style: AppType.title1),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
           Text(
             'Place your phone on the mattress\nto track your sleep patterns',
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.6),
-              fontSize: 16,
-              height: 1.5,
+            style: AppType.callout.copyWith(
+              color: AppColors.onSurfaceVariant,
+              height: 1.45,
             ),
             textAlign: TextAlign.center,
           ),
 
           if (widget.alarmTime != null) ...[
-            const SizedBox(height: 24),
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(16),
-              ),
+            const SizedBox(height: 20),
+            RiseCard(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              radius: 20,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(
-                    Icons.alarm,
+                    CupertinoIcons.alarm,
                     color: AppColors.primary,
-                    size: 20,
+                    size: 18,
                   ),
                   const SizedBox(width: 8),
                   Text(
                     'Alarm at ${_formatTime(widget.alarmTime!)}',
-                    style: const TextStyle(
-                      color: AppColors.primary,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                    ),
+                    style: AppType.subhead.copyWith(color: AppColors.primary),
                   ),
                 ],
               ),
@@ -398,49 +328,28 @@ class _SleepTrackingScreenState extends State<SleepTrackingScreen>
 
           const Spacer(),
 
-          _buildFeatureItem(Icons.timeline, 'Sleep cycle analysis'),
-          _buildFeatureItem(Icons.bar_chart, 'Sleep quality score'),
-          _buildFeatureItem(Icons.history, 'Sleep history tracking'),
+          _buildFeatureItem(CupertinoIcons.waveform, 'Sleep cycle analysis'),
+          _buildFeatureItem(CupertinoIcons.chart_bar, 'Sleep quality score'),
+          _buildFeatureItem(CupertinoIcons.clock, 'Sleep history tracking'),
           if (_service.autoSleepTrackingEnabled)
             _buildFeatureItem(
-                Icons.auto_awesome, 'Auto-tracking active at bedtime'),
-
-          const SizedBox(height: 32),
-
-          // Start button
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: _startTracking,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.surfaceHigh,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 20),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.bedtime, size: 24),
-                  SizedBox(width: 12),
-                  Text(
-                    'Start Sleep Tracking',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
+              CupertinoIcons.sparkles,
+              'Auto-tracking active at bedtime',
             ),
+
+          const SizedBox(height: 28),
+
+          RiseButton.primary(
+            label: 'Start Sleep Tracking',
+            icon: CupertinoIcons.moon_fill,
+            expand: true,
+            onPressed: _startTracking,
           )
               .animate()
               .fadeIn(delay: 500.ms)
               .slideY(begin: 0.3, end: 0),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
         ],
       ),
     );
@@ -451,18 +360,11 @@ class _SleepTrackingScreenState extends State<SleepTrackingScreen>
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          Icon(
-            icon,
-            color: AppColors.surfaceHigh,
-            size: 20,
-          ),
+          Icon(icon, color: AppColors.teal, size: 19),
           const SizedBox(width: 12),
           Text(
             text,
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.8),
-              fontSize: 16,
-            ),
+            style: AppType.body.copyWith(color: AppColors.onSurfaceVariant),
           ),
         ],
       ),
@@ -471,12 +373,13 @@ class _SleepTrackingScreenState extends State<SleepTrackingScreen>
 
   Widget _buildTrackingView() {
     final phase = _state.currentPhase;
+    final phaseColor = Color(phase.color);
     return GestureDetector(
       onTap: _showWakeUpDialog,
       child: Container(
         width: double.infinity,
         height: double.infinity,
-        color: Colors.transparent,
+        color: CupertinoColors.transparent,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -484,26 +387,30 @@ class _SleepTrackingScreenState extends State<SleepTrackingScreen>
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceHigh.withOpacity(0.2),
+                    color: AppColors.surfaceHigh.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: AppColors.surfaceHigh.withOpacity(0.4),
+                      color: AppColors.surfaceHigh.withValues(alpha: 0.4),
                     ),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.auto_awesome,
-                          color: AppColors.surfaceHigh, size: 16),
+                      Icon(
+                        CupertinoIcons.sparkles,
+                        color: AppColors.primary,
+                        size: 15,
+                      ),
                       SizedBox(width: 6),
                       Text(
                         'Auto-Tracking',
                         style: TextStyle(
-                          color: AppColors.surfaceHigh,
-                          fontSize: 13,
+                          fontFamily: 'Inter',
+                          color: AppColors.primary,
+                          fontSize: AppSizes.footnote,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -524,9 +431,9 @@ class _SleepTrackingScreenState extends State<SleepTrackingScreen>
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        Color(phase.color),
-                        Color(phase.color).withOpacity(0.3),
-                        Colors.transparent,
+                        phaseColor,
+                        phaseColor.withValues(alpha: 0.3),
+                        CupertinoColors.transparent,
                       ],
                       stops: const [0.2, 0.5, 1.0],
                     ),
@@ -537,20 +444,12 @@ class _SleepTrackingScreenState extends State<SleepTrackingScreen>
                       children: [
                         Text(
                           _formatDuration(_elapsedTime),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 48,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: AppType.largeTitle,
                         ),
                         const SizedBox(height: 8),
                         Text(
                           phase.displayName,
-                          style: TextStyle(
-                            color: Color(phase.color),
-                            fontSize: 18,
-                            fontWeight: FontWeight.w500,
-                          ),
+                          style: AppType.headline.copyWith(color: phaseColor),
                         ),
                       ],
                     ),
@@ -559,16 +458,15 @@ class _SleepTrackingScreenState extends State<SleepTrackingScreen>
               ),
             ),
 
-            const SizedBox(height: 60),
+            const SizedBox(height: 56),
 
             // Movement indicator
             Column(
               children: [
                 Text(
                   'Movement',
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.5),
-                    fontSize: 14,
+                  style: AppType.footnote.copyWith(
+                    color: AppColors.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -576,16 +474,15 @@ class _SleepTrackingScreenState extends State<SleepTrackingScreen>
                   width: 200,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.1),
+                    color: AppColors.onSurfaceGhost,
                     borderRadius: BorderRadius.circular(2),
                   ),
                   child: FractionallySizedBox(
                     alignment: Alignment.centerLeft,
-                    widthFactor:
-                        (_state.currentMovement / 3).clamp(0, 1),
+                    widthFactor: (_state.currentMovement / 3).clamp(0, 1),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Color(phase.color),
+                        color: phaseColor,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -594,13 +491,12 @@ class _SleepTrackingScreenState extends State<SleepTrackingScreen>
               ],
             ),
 
-            const SizedBox(height: 80),
+            const SizedBox(height: 72),
 
             Text(
               'Tap anywhere to wake up',
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.3),
-                fontSize: 14,
+              style: AppType.footnote.copyWith(
+                color: AppColors.onSurfaceFaint,
               ),
             ),
           ],
@@ -609,38 +505,17 @@ class _SleepTrackingScreenState extends State<SleepTrackingScreen>
     );
   }
 
-  void _showWakeUpDialog() {
-    showDialog(
+  Future<void> _showWakeUpDialog() async {
+    final confirmed = await showRiseConfirm(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Text(
-          'Wake Up?',
-          style: TextStyle(color: Colors.white),
-        ),
-        content: Text(
-          'You\'ve been sleeping for ${_formatDuration(_elapsedTime)}',
-          style: TextStyle(color: Colors.white.withOpacity(0.8)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Keep Sleeping'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _stopTracking();
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.background,
-            ),
-            child: const Text('Wake Up'),
-          ),
-        ],
-      ),
+      title: 'Wake Up?',
+      message: "You've been sleeping for ${_formatDuration(_elapsedTime)}",
+      cancelLabel: 'Keep Sleeping',
+      confirmLabel: 'Wake Up',
     );
+    if (confirmed) {
+      await _stopTracking();
+    }
   }
 
   String _formatDuration(Duration duration) {

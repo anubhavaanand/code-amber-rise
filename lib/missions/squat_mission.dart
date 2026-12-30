@@ -4,6 +4,71 @@ import 'package:flutter/material.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import '../theme/app_theme.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'mission_utils.dart';
+
+/// Orientation-independent squat detector based on acceleration magnitude.
+///
+/// Raw axis values depend on how the phone is held; the magnitude deviation
+/// from gravity (`|a| - 9.81`) is rotation-invariant. Going down dips the
+/// magnitude, the bottom is a recovery from that dip, and standing back up
+/// spikes it above gravity.
+class SquatDetector {
+  static const double gravity = 9.80665;
+  static const double downThreshold = -1.5;
+  static const double upThreshold = 1.5;
+  static const double bottomRecovery = 1.0;
+  static const int minSquatIntervalMs = 800;
+
+  bool _isGoingDown = false;
+  bool _isAtBottom = false;
+  double _minDeviation = 0;
+  DateTime? _lastSquatTime;
+
+  bool get isGoingDown => _isGoingDown;
+  bool get isAtBottom => _isAtBottom;
+
+  /// Feeds one accelerometer sample. Returns true when a squat completes.
+  bool addSample({
+    required double x,
+    required double y,
+    required double z,
+    required DateTime time,
+  }) {
+    final magnitude = sqrt(x * x + y * y + z * z);
+    final deviation = magnitude - gravity;
+    final last = _lastSquatTime;
+    final sinceLast = last == null
+        ? minSquatIntervalMs + 1
+        : time.difference(last).inMilliseconds;
+
+    // Phase 1: Going down (magnitude dips below gravity).
+    if (!_isGoingDown && deviation < downThreshold) {
+      _isGoingDown = true;
+      _isAtBottom = false;
+      _minDeviation = deviation;
+    }
+
+    // Track the deepest point of the descent.
+    if (_isGoingDown && deviation < _minDeviation) {
+      _minDeviation = deviation;
+    }
+
+    // Phase 2: At bottom (magnitude recovers from the deepest dip).
+    if (_isGoingDown && !_isAtBottom && deviation > _minDeviation + bottomRecovery) {
+      _isAtBottom = true;
+    }
+
+    // Phase 3: Going up (magnitude spikes above gravity).
+    if (_isAtBottom && deviation > upThreshold && sinceLast > minSquatIntervalMs) {
+      _isGoingDown = false;
+      _isAtBottom = false;
+      _minDeviation = 0;
+      _lastSquatTime = time;
+      return true;
+    }
+    return false;
+  }
+}
 
 /// SquatMission - A simplified squat detection mission using accelerometer
 /// Note: For full pose detection, integrate google_mlkit_pose_detection
@@ -26,25 +91,15 @@ class _SquatMissionState extends State<SquatMission> {
   int _squatCount = 0;
   late int _targetSquats;
   StreamSubscription? _accelerometerSubscription;
-  
-  // Squat detection state
-  bool _isGoingDown = false;
-  bool _isAtBottom = false;
-  double _lastY = 0;
-  double _minY = 0;
-  DateTime _lastSquatTime = DateTime.now();
-  
-  // Detection thresholds
-  static const double _downThreshold = -2.0; // Negative Y when going down
-  static const double _upThreshold = 2.0;    // Positive Y when going up
-  static const int _minSquatIntervalMs = 800; // Min time per squat
+  final SquatDetector _detector = SquatDetector();
+  bool _completed = false;
   
   @override
   void initState() {
     super.initState();
     
     // Calculate target squats based on difficulty (3-15 squats)
-    _targetSquats = 3 + (widget.difficulty - 1) * 3;
+    _targetSquats = 3 + (clampMissionDifficulty(widget.difficulty) - 1) * 3;
     
     _startListening();
   }
@@ -57,53 +112,38 @@ class _SquatMissionState extends State<SquatMission> {
   
   void _startListening() {
     _accelerometerSubscription = accelerometerEvents.listen((AccelerometerEvent event) {
-      final now = DateTime.now();
-      final timeSinceLastSquat = now.difference(_lastSquatTime).inMilliseconds;
-      
-      // Simple state machine for squat detection
-      // Phase 1: Going down (Y acceleration becomes negative)
-      if (!_isGoingDown && event.y < _downThreshold) {
-        _isGoingDown = true;
-        _minY = event.y;
-      }
-      
-      // Track minimum Y during descent
-      if (_isGoingDown && event.y < _minY) {
-        _minY = event.y;
-      }
-      
-      // Phase 2: At bottom (Y stabilizes or starts going up)
-      if (_isGoingDown && !_isAtBottom && event.y > _minY + 1.0) {
-        _isAtBottom = true;
-      }
-      
-      // Phase 3: Going up (Y becomes positive = completing squat)
-      if (_isAtBottom && event.y > _upThreshold && 
-          timeSinceLastSquat > _minSquatIntervalMs) {
-        // Squat completed!
-        _isGoingDown = false;
-        _isAtBottom = false;
-        _minY = 0;
-        _lastSquatTime = now;
-        
-        if (mounted) {
-          setState(() {
-            _squatCount++;
-          });
-          
-          // Check if mission complete
-          if (_squatCount >= _targetSquats) {
-            _accelerometerSubscription?.cancel();
-            widget.onComplete();
-          }
+      if (_completed) return;
+
+      final wasGoingDown = _detector.isGoingDown;
+      final wasAtBottom = _detector.isAtBottom;
+      final squatCompleted = _detector.addSample(
+        x: event.x,
+        y: event.y,
+        z: event.z,
+        time: DateTime.now(),
+      );
+      final stateChanged = wasGoingDown != _detector.isGoingDown ||
+          wasAtBottom != _detector.isAtBottom;
+
+      if (!mounted) return;
+      if (squatCompleted) {
+        setState(() {
+          _squatCount++;
+        });
+
+        // Check if mission complete
+        if (_squatCount >= _targetSquats) {
+          _completed = true;
+          _accelerometerSubscription?.cancel();
+          widget.onComplete();
         }
+      } else if (stateChanged) {
+        setState(() {});
       }
-      
-      _lastY = event.y;
     });
   }
-  
-  double get _progress => _squatCount / _targetSquats;
+
+  double get _progress => missionProgress(_squatCount, _targetSquats);
 
   @override
   Widget build(BuildContext context) {
@@ -119,7 +159,7 @@ class _SquatMissionState extends State<SquatMission> {
               const Text(
                 '🏋️ Do Squats!',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: AppColors.onSurface,
                   fontSize: 32,
                   fontWeight: FontWeight.bold,
                 ),
@@ -133,7 +173,7 @@ class _SquatMissionState extends State<SquatMission> {
               Text(
                 'Hold your phone and do squats',
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.6),
+                  color: AppColors.onSurfaceVariant,
                   fontSize: 16,
                 ),
                 textAlign: TextAlign.center,
@@ -169,7 +209,7 @@ class _SquatMissionState extends State<SquatMission> {
                     child: CircularProgressIndicator(
                       value: _progress,
                       strokeWidth: 12,
-                      backgroundColor: Colors.white.withOpacity(0.1),
+                      backgroundColor: AppColors.onSurfaceGhost,
                       valueColor: AlwaysStoppedAnimation<Color>(
                         Color.lerp(
                           AppColors.primary,
@@ -206,7 +246,7 @@ class _SquatMissionState extends State<SquatMission> {
                       Text(
                         '$_squatCount',
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: AppColors.onSurface,
                           fontSize: 72,
                           fontWeight: FontWeight.bold,
                         ),
@@ -214,7 +254,7 @@ class _SquatMissionState extends State<SquatMission> {
                       Text(
                         'of $_targetSquats squats',
                         style: TextStyle(
-                          color: Colors.white.withOpacity(0.6),
+                          color: AppColors.onSurfaceVariant,
                           fontSize: 18,
                           fontWeight: FontWeight.w500,
                         ),
@@ -255,7 +295,7 @@ class _SquatMissionState extends State<SquatMission> {
                       '3. Squat down and stand back up\n'
                       '4. Repeat until complete',
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.8),
+                        color: AppColors.onSurfaceVariant,
                         fontSize: 14,
                         height: 1.5,
                       ),
@@ -272,21 +312,21 @@ class _SquatMissionState extends State<SquatMission> {
                 duration: AppMotion.adapt(context, AppMotion.medium),
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 decoration: BoxDecoration(
-                  color: _isGoingDown
+                  color: _detector.isGoingDown
                       ? AppColors.primary.withOpacity(0.3)
-                      : _isAtBottom
-                          ? const Color(0xFFFFD700).withOpacity(0.3)
+                      : _detector.isAtBottom
+                          ? AppColors.primary.withOpacity(0.3)
                           : AppColors.surface,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  _isAtBottom
+                  _detector.isAtBottom
                       ? '⬆️ Now stand up!'
-                      : _isGoingDown
+                      : _detector.isGoingDown
                           ? '⬇️ Going down...'
                           : '🧍 Start squatting',
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: AppColors.onSurface,
                     fontSize: 16,
                     fontWeight: FontWeight.w500,
                   ),
@@ -301,7 +341,7 @@ class _SquatMissionState extends State<SquatMission> {
                 child: LinearProgressIndicator(
                   value: _progress,
                   minHeight: 8,
-                  backgroundColor: Colors.white.withOpacity(0.1),
+                  backgroundColor: AppColors.onSurfaceGhost,
                   valueColor: AlwaysStoppedAnimation<Color>(
                     Color.lerp(
                       AppColors.primary,

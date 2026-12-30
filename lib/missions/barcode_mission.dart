@@ -1,19 +1,54 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../theme/app_theme.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'mission_utils.dart';
+
+enum BarcodeScanOutcome { registered, wrong, progress, complete }
+
+/// State machine for a barcode mission.
+///
+/// When no barcode is configured, the first scan registers a candidate for
+/// this mission only. It does not complete the mission: the same barcode must
+/// then be scanned [requiredScans] times to prove it is actually available.
+class BarcodeSession {
+  final int requiredScans;
+  String? targetBarcode;
+  int scanCount = 0;
+
+  BarcodeSession({required int requiredScans, String? targetBarcode})
+      : requiredScans = requiredScans < 1 ? 1 : requiredScans,
+        targetBarcode = (targetBarcode != null && targetBarcode.trim().isNotEmpty)
+            ? targetBarcode.trim()
+            : null;
+
+  bool get isRegistering => targetBarcode == null;
+
+  BarcodeScanOutcome scan(String code) {
+    if (isRegistering) {
+      targetBarcode = code;
+      scanCount = 0;
+      return BarcodeScanOutcome.registered;
+    }
+    if (code != targetBarcode) return BarcodeScanOutcome.wrong;
+    scanCount++;
+    if (scanCount >= requiredScans) return BarcodeScanOutcome.complete;
+    return BarcodeScanOutcome.progress;
+  }
+}
 
 class BarcodeMission extends StatefulWidget {
   final int difficulty; // 1-5
   final VoidCallback onComplete;
   final String? registeredBarcode; // Pass from alarm settings
+  final String? missionData; // Alarm.missionData JSON, per-alarm config
   
   const BarcodeMission({
     Key? key,
     required this.difficulty,
     required this.onComplete,
     this.registeredBarcode,
+    this.missionData,
   }) : super(key: key);
 
   @override
@@ -22,20 +57,29 @@ class BarcodeMission extends StatefulWidget {
 
 class _BarcodeMissionState extends State<BarcodeMission> {
   MobileScannerController? _controller;
-  String? _targetBarcode;
+  late BarcodeSession _session;
   String? _scannedBarcode;
   bool _isScanning = true;
   bool _showSuccess = false;
   bool _showError = false;
-  bool _isRegistrationMode = false;
-  int _scanCount = 0;
-  late int _requiredScans;
+  bool _completed = false;
+
+  bool get _isRegistrationMode => _session.isRegistering;
+  String? get _targetBarcode => _session.targetBarcode;
+  int get _scanCount => _session.scanCount;
+  int get _requiredScans => _session.requiredScans;
 
   @override
   void initState() {
     super.initState();
-    _requiredScans = widget.difficulty;
-    _loadTargetBarcode();
+    final registered = widget.registeredBarcode;
+    final target = (registered != null && registered.trim().isNotEmpty)
+        ? registered.trim()
+        : barcodeFromMissionData(widget.missionData);
+    _session = BarcodeSession(
+      requiredScans: clampMissionDifficulty(widget.difficulty),
+      targetBarcode: target,
+    );
     _initScanner();
   }
   
@@ -47,106 +91,82 @@ class _BarcodeMissionState extends State<BarcodeMission> {
     );
   }
   
-  Future<void> _loadTargetBarcode() async {
-    if (widget.registeredBarcode != null) {
-      _targetBarcode = widget.registeredBarcode;
-      return;
-    }
-    
-    // Try to load from shared preferences
-    final prefs = await SharedPreferences.getInstance();
-    final savedBarcode = prefs.getString('registered_barcode');
-    
-    if (savedBarcode != null) {
-      setState(() {
-        _targetBarcode = savedBarcode;
-      });
-    } else {
-      // No barcode registered, go into registration mode
-      setState(() {
-        _isRegistrationMode = true;
-      });
-    }
+  void _completeMission() {
+    if (_completed || !mounted) return;
+    _completed = true;
+    widget.onComplete();
   }
-  
-  Future<void> _saveBarcode(String barcode) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('registered_barcode', barcode);
-  }
-  
+
   void _onBarcodeDetected(BarcodeCapture capture) {
-    if (!_isScanning) return;
+    if (!_isScanning || _completed) return;
 
     for (final barcode in capture.barcodes) {
       final code = barcode.rawValue;
-      if (code == null) continue;
+      if (code == null || code.isEmpty) continue;
 
-      if (_isRegistrationMode) {
-        setState(() {
-          _scannedBarcode = code;
-          _isScanning = false;
-        });
-        _registerBarcode(code);
-        break;
-      }
+      final outcome = _session.scan(code);
 
-      if (code != _targetBarcode) {
-        setState(() {
-          _scannedBarcode = code;
-          _isScanning = false;
-          _showError = true;
-        });
-
-        Future.delayed(const Duration(milliseconds: 500), () {
-          if (!mounted) return;
+      switch (outcome) {
+        case BarcodeScanOutcome.registered:
           setState(() {
+            _scannedBarcode = code;
+            _isScanning = false;
             _showError = false;
-            _scannedBarcode = null;
-            _isScanning = true;
+            _showSuccess = false;
           });
-        });
-        break;
-      }
+          Future.delayed(const Duration(milliseconds: 800), () {
+            if (!mounted) return;
+            setState(() {
+              _scannedBarcode = null;
+              _isScanning = true;
+            });
+          });
+          break;
 
-      _scanCount++;
-      if (_scanCount >= _requiredScans) {
-        setState(() {
-          _scannedBarcode = code;
-          _isScanning = false;
-          _showSuccess = true;
-        });
-        Future.delayed(const Duration(milliseconds: 500), () {
-          if (mounted) widget.onComplete();
-        });
-      } else {
-        setState(() {
-          _scannedBarcode = code;
-        });
-        Future.delayed(const Duration(milliseconds: 600), () {
-          if (!mounted) return;
+        case BarcodeScanOutcome.wrong:
           setState(() {
-            _scannedBarcode = null;
-            _isScanning = true;
+            _scannedBarcode = code;
+            _isScanning = false;
+            _showError = true;
           });
-        });
+          Future.delayed(const Duration(milliseconds: 500), () {
+            if (!mounted) return;
+            setState(() {
+              _showError = false;
+              _scannedBarcode = null;
+              _isScanning = true;
+            });
+          });
+          break;
+
+        case BarcodeScanOutcome.progress:
+          setState(() {
+            _scannedBarcode = code;
+            _isScanning = false;
+          });
+          Future.delayed(const Duration(milliseconds: 600), () {
+            if (!mounted) return;
+            setState(() {
+              _scannedBarcode = null;
+              _isScanning = true;
+            });
+          });
+          break;
+
+        case BarcodeScanOutcome.complete:
+          setState(() {
+            _scannedBarcode = code;
+            _isScanning = false;
+            _showSuccess = true;
+          });
+          Future.delayed(const Duration(milliseconds: 500), () {
+            _completeMission();
+          });
+          break;
       }
       break;
     }
   }
-  
-  void _registerBarcode(String code) async {
-    await _saveBarcode(code);
-
-    setState(() {
-      _targetBarcode = code;
-      _isRegistrationMode = false;
-      _showSuccess = true;
-    });
-
-    await Future.delayed(const Duration(milliseconds: 500));
-    if (mounted) widget.onComplete();
-  }
-  
   
   @override
   void dispose() {
@@ -169,7 +189,7 @@ class _BarcodeMissionState extends State<BarcodeMission> {
                   Text(
                     _isRegistrationMode ? '📷 Register Barcode' : '📷 Scan Barcode',
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: AppColors.onSurface,
                       fontSize: 28,
                       fontWeight: FontWeight.bold,
                     ),
@@ -179,10 +199,10 @@ class _BarcodeMissionState extends State<BarcodeMission> {
                   
                   Text(
                     _isRegistrationMode 
-                        ? 'Scan a barcode to register it for future alarms'
+                        ? 'Scan a barcode to use for this mission, then scan it again to confirm'
                         : 'Scan the registered barcode to dismiss',
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.6),
+                      color: AppColors.onSurfaceVariant,
                       fontSize: 14,
                     ),
                     textAlign: TextAlign.center,
@@ -293,7 +313,7 @@ class _BarcodeMissionState extends State<BarcodeMission> {
                               const Text(
                                 'Wrong barcode!',
                                 style: TextStyle(
-                                  color: Colors.white,
+                                  color: AppColors.onSurface,
                                   fontSize: 20,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -302,7 +322,7 @@ class _BarcodeMissionState extends State<BarcodeMission> {
                               Text(
                                 'Scan the registered barcode',
                                 style: TextStyle(
-                                  color: Colors.white.withOpacity(0.7),
+                                  color: AppColors.onSurfaceVariant,
                                   fontSize: 14,
                                 ),
                               ),
@@ -340,7 +360,7 @@ class _BarcodeMissionState extends State<BarcodeMission> {
                             child: Text(
                               'Scanned: $_scannedBarcode',
                               style: const TextStyle(
-                                color: Colors.white,
+                                color: AppColors.onSurface,
                                 fontSize: 14,
                               ),
                               overflow: TextOverflow.ellipsis,
@@ -355,7 +375,7 @@ class _BarcodeMissionState extends State<BarcodeMission> {
                     Text(
                       'Difficulty ${widget.difficulty} — scans $_scanCount/$_requiredScans',
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.5),
+                        color: AppColors.onSurfaceVariant,
                         fontSize: 12,
                       ),
                     ),
