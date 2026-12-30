@@ -21,26 +21,41 @@ class AlarmService {
   /// to now; passing the occurrence that just fired lets the next occurrence
   /// skip the one that already rang (important when a smart alarm fires early,
   /// before the nominal time).
-  static Future<void> scheduleAlarm(Alarm alarm, {DateTime? after}) async {
+  /// Schedule [alarm] with the OS and persist it.
+  ///
+  /// Returns true when the alarm was actually armed. A one-time alarm is never
+  /// armed in the past (#7). If the OS refuses - e.g. the exact-alarm permission
+  /// was denied - the enabled state is rolled back and false is returned, so the
+  /// list never shows an alarm that was never scheduled (#5, #6). This does not
+  /// throw, so batch callers (boot reschedule, re-arm) keep going.
+  static Future<bool> scheduleAlarm(Alarm alarm, {DateTime? after}) async {
     if (_isar == null) throw Exception('AlarmService not initialized');
-    
-    try {
-      // Save to database first
-      await _isar!.writeTxn(() async {
-        await _isar!.alarms.put(alarm);
-      });
-      
-      // Schedule via native code.
-      // Repeat alarms store a fixed DateTime, so the actual trigger must be
-      // recomputed from the repeat days - otherwise a repeat alarm reschedules
-      // itself in the past and fires immediately (e.g. after a reboot).
-      final triggerTime = alarm.repeatDays.isEmpty
-          ? alarm.time
-          : after == null
-              ? calculateNextAlarmTime(alarm)
-              : nextRepeatTime(alarm, after);
 
-      await _channel.invokeMethod('scheduleAlarm', {
+    // Resolve the trigger before persisting so a one-time alarm is never armed
+    // in the past: AlarmManager.setAlarmClock would fire it the instant it is
+    // scheduled, ringing the app the moment the user saves (#7).
+    final triggerTime = alarm.repeatDays.isEmpty
+        ? nextOneTimeTrigger(alarm.time)
+        : after == null
+            ? calculateNextAlarmTime(alarm)
+            : nextRepeatTime(alarm, after);
+
+    // Keep the stored time at the trigger we actually arm, so the alarm list
+    // and a later boot reschedule agree with the native schedule.
+    if (alarm.repeatDays.isEmpty &&
+        !triggerTime.isAtSameMomentAs(alarm.time)) {
+      alarm.time = triggerTime;
+    }
+
+    // Persist first so a new alarm has an id the native side can reference.
+    await _isar!.writeTxn(() async {
+      await _isar!.alarms.put(alarm);
+    });
+
+    // Schedule via native code and ask whether it actually armed the alarm.
+    bool scheduled = false;
+    try {
+      final result = await _channel.invokeMethod<bool>('scheduleAlarm', {
         'alarmId': alarm.id,
         'triggerTime': triggerTime.millisecondsSinceEpoch,
         'missionType': alarm.missionType.name,
@@ -50,12 +65,28 @@ class AlarmService {
         'smartAlarmEnabled': alarm.smartAlarmEnabled,
         'smartAlarmWindowMinutes': alarm.smartAlarmWindowMinutes,
       });
-      
-      logDebug('✅ Alarm ${alarm.id} scheduled for ${alarm.timeString}');
+      scheduled = result == true;
     } catch (e) {
       logError('❌ Error scheduling alarm: $e');
-      rethrow;
     }
+
+    if (!scheduled) {
+      // The OS did not arm this alarm. Roll the enabled state back so the list
+      // never shows an alarm that was never scheduled (#5, #6).
+      logError('❌ Alarm ${alarm.id} was not armed; disabling it');
+      alarm.isEnabled = false;
+      try {
+        await _isar!.writeTxn(() async {
+          await _isar!.alarms.put(alarm);
+        });
+      } catch (_) {
+        // Best-effort rollback; the in-memory state is already corrected.
+      }
+      return false;
+    }
+
+    logDebug('✅ Alarm ${alarm.id} scheduled for ${alarm.timeString}');
+    return true;
   }
   
   /// Cancel an alarm
@@ -327,6 +358,20 @@ class AlarmService {
   /// date and keep the time.
   static DateTime nextCalendarDay(DateTime time) =>
       DateTime(time.year, time.month, time.day + 1, time.hour, time.minute);
+
+  /// The first future occurrence of a one-time alarm's wall-clock [time].
+  ///
+  /// A one-time alarm stored with a past time would fire the instant it is
+  /// armed (#7), so roll it forward whole days - keeping the wall-clock time -
+  /// until it is in the future. An already-future time is returned unchanged.
+  static DateTime nextOneTimeTrigger(DateTime time, {DateTime? now}) {
+    final reference = now ?? DateTime.now();
+    var candidate = time;
+    while (!candidate.isAfter(reference)) {
+      candidate = nextCalendarDay(candidate);
+    }
+    return candidate;
+  }
 
   /// The next repeat occurrence strictly after [after].
   ///

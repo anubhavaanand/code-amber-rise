@@ -3,7 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:timezone/data/latest.dart' as tz;
+import 'package:timezone/data/latest.dart' show initializeTimeZones;
+import 'package:timezone/timezone.dart' as tz;
 
 import 'app.dart';
 import 'models/alarm.dart';
@@ -22,7 +23,11 @@ Future<Isar> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Initialize timezone data
-  tz.initializeTimeZones();
+  initializeTimeZones();
+  // Point the timezone package at the device's zone. Without this, `tz.local`
+  // stays UTC and every zoned notification (bedtime reminder, snooze) is
+  // scheduled hours away from the user's wall clock.
+  await _setDeviceTimezone();
 
   // Initialize Isar database
   final dir = await getApplicationDocumentsDirectory();
@@ -60,6 +65,22 @@ Future<Isar> bootstrap() async {
   ]);
 
   return isar;
+}
+
+/// Sets the timezone package's local location from the device's IANA zone.
+///
+/// Falls back silently: if the channel is unavailable (e.g. in a widget test)
+/// the app keeps running on whatever `tz.initializeTimeZones()` chose.
+Future<void> _setDeviceTimezone() async {
+  try {
+    const channel = MethodChannel('com.rise.app.alarm');
+    final zoneId = await channel.invokeMethod<String>('getDeviceTimeZone');
+    if (zoneId != null && zoneId.isNotEmpty) {
+      tz.setLocalLocation(tz.getLocation(zoneId));
+    }
+  } catch (_) {
+    // Channel not available; leave the default local location.
+  }
 }
 
 Future<void> _requestPermissions() async {

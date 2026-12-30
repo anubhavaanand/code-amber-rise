@@ -143,10 +143,20 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // The alarm is ringing: the system back button must not escape the mission
+    // while the alarm is still active (#18). Snooze and mission completion pop
+    // the route programmatically, which PopScope does not block.
+    return PopScope(
+      canPop: false,
+      child: _buildRingBody(),
+    );
+  }
+
+  Widget _buildRingBody() {
     if (!_missionStarted) {
       return _buildMissionIntro();
     }
-    
+
     // Show the appropriate mission
     switch (_missionType) {
       case MissionType.math:

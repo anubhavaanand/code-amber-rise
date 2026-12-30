@@ -102,14 +102,16 @@ object AlarmScheduler {
         gentleDurationMs: Int = 0,
         smartAlarmEnabled: Boolean = false,
         smartAlarmWindowMinutes: Int = 0
-    ) {
+    ): Boolean {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        
-        // Check if we have permission to schedule exact alarms (Android 12+)
+
+        // Check if we have permission to schedule exact alarms (Android 12+).
+        // Report the refusal to the caller instead of dropping it silently, so
+        // Dart can roll the alarm back rather than listing it as armed (#5).
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (!alarmManager.canScheduleExactAlarms()) {
                 Log.w(TAG, "Cannot schedule exact alarms - permission denied")
-                return
+                return false
             }
         }
         
@@ -155,6 +157,8 @@ object AlarmScheduler {
         } else {
             cancelTrackingStart(context, alarmId)
         }
+
+        return true
     }
 
     /**

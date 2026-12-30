@@ -30,7 +30,9 @@ class MainActivity : FlutterActivity() {
                     val smartAlarmWindowMinutes = call.argument<Int>("smartAlarmWindowMinutes") ?: 0
 
                     if (alarmId != null && triggerTime != null && missionType != null && difficulty != null) {
-                        AlarmScheduler.scheduleAlarm(
+                        // Report whether the OS actually armed the alarm so Dart
+                        // can roll back instead of showing a phantom-enabled alarm.
+                        val scheduled = AlarmScheduler.scheduleAlarm(
                             context = applicationContext,
                             alarmId = alarmId,
                             triggerTime = triggerTime,
@@ -41,7 +43,7 @@ class MainActivity : FlutterActivity() {
                             smartAlarmEnabled = smartAlarmEnabled,
                             smartAlarmWindowMinutes = smartAlarmWindowMinutes
                         )
-                        result.success(true)
+                        result.success(scheduled)
                     } else {
                         result.error("INVALID_ARGS", "Missing required arguments", null)
                     }
@@ -115,7 +117,14 @@ class MainActivity : FlutterActivity() {
                         result.error("INVALID_ARGS", "Missing alarm ID", null)
                     }
                 }
-                
+
+                // The device's IANA time zone, so Dart can set the timezone
+                // package's local location. Without this, zoned notifications
+                // (bedtime, snooze) are scheduled in UTC and fire hours off.
+                "getDeviceTimeZone" -> {
+                    result.success(java.util.TimeZone.getDefault().id)
+                }
+
                 else -> {
                     result.notImplemented()
                 }
@@ -134,27 +143,24 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
-        
-        // Send pending alarm data to Flutter if available
-        pendingAlarmData?.let { data ->
-            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, INTENT_CHANNEL)
-                .invokeMethod("launchAlarm", data)
-        }
+        // No eager launchAlarm push here: on a cold start Dart's handler is not
+        // registered yet, so handleIntent retains the data and Dart pulls it via
+        // getInitialIntent (#12). A warm start pushes directly from handleIntent.
     }
     
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         
         // Check if launched from alarm ring activity or boot receiver
-        handleIntent(intent)
+        handleIntent(intent, coldStart = true)
     }
     
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleIntent(intent)
+        handleIntent(intent, coldStart = false)
     }
     
-    private fun handleIntent(intent: Intent?) {
+    private fun handleIntent(intent: Intent?, coldStart: Boolean) {
         if (intent == null) return
         
         // Check if launched from boot receiver for rescheduling
@@ -175,12 +181,17 @@ class MainActivity : FlutterActivity() {
                 "scheduledTime" to intent.getLongExtra("scheduledTime", 0L)
             )
             
-            // If Flutter engine is ready, send immediately
-            flutterEngine?.dartExecutor?.binaryMessenger?.let { messenger ->
-                MethodChannel(messenger, INTENT_CHANNEL).invokeMethod("launchAlarm", alarmData)
-            } ?: run {
-                // Store for later delivery
+            if (coldStart) {
+                // Dart's launchAlarm handler is not registered yet when the
+                // engine first configures, so an eager push here is dropped.
+                // Retain the data for the getInitialIntent pull that
+                // _RiseAppState performs at startup instead (#12).
                 pendingAlarmData = alarmData
+            } else {
+                // Warm start: Dart is already running and listening.
+                flutterEngine?.dartExecutor?.binaryMessenger?.let { messenger ->
+                    MethodChannel(messenger, INTENT_CHANNEL).invokeMethod("launchAlarm", alarmData)
+                }
             }
         }
     }
