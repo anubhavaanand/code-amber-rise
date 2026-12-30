@@ -122,7 +122,7 @@ class _ShakeMissionState extends State<ShakeMission> with SingleTickerProviderSt
                       color: AppColors.surface,
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.primary.withOpacity(_progress * 0.3),
+                          color: AppColors.primary.withValues(alpha: _progress * 0.3),
                           blurRadius: 40,
                           spreadRadius: 10,
                         ),
@@ -189,8 +189,8 @@ class _ShakeMissionState extends State<ShakeMission> with SingleTickerProviderSt
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      AppColors.primary.withOpacity(0.2),
-                      AppColors.error.withOpacity(0.2),
+                      AppColors.primary.withValues(alpha: 0.2),
+                      AppColors.error.withValues(alpha: 0.2),
                     ],
                   ),
                   borderRadius: BorderRadius.circular(20),

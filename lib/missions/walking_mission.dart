@@ -136,7 +136,7 @@ class _WalkingMissionState extends State<WalkingMission> {
                       color: AppColors.surface,
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.success.withOpacity(_progress * 0.3),
+                          color: AppColors.success.withValues(alpha: _progress * 0.3),
                           blurRadius: 40,
                           spreadRadius: 10,
                         ),
@@ -201,8 +201,8 @@ class _WalkingMissionState extends State<WalkingMission> {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      AppColors.success.withOpacity(0.2),
-                      AppColors.primary.withOpacity(0.2),
+                      AppColors.success.withValues(alpha: 0.2),
+                      AppColors.primary.withValues(alpha: 0.2),
                     ],
                   ),
                   borderRadius: BorderRadius.circular(20),
