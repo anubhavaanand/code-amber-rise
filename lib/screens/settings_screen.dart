@@ -1,12 +1,12 @@
-import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart' show TimeOfDay;
 
 import '../models/persona_preset.dart';
 import '../services/notification_service.dart';
 import '../services/preset_service.dart';
 import '../services/sleep_tracking_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/rise_button.dart';
+import '../widgets/rise_ui.dart';
 import '../widgets/wheel_time_picker.dart';
 
 /// Settings.
@@ -27,6 +27,7 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  final TextEditingController _searchController = TextEditingController();
   String _query = '';
 
   PersonaPreset? _preset;
@@ -42,6 +43,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -61,11 +68,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _setAutoTracking(bool value) async {
+    riseHaptic();
     await SleepTrackingService.instance?.saveSettings(autoSleepTracking: value);
     if (mounted) setState(() => _autoTracking = value);
   }
 
   Future<void> _setBedtimeReminder(bool value) async {
+    riseHaptic();
     await SleepTrackingService.instance
         ?.saveSettings(bedtimeReminder: value);
     if (value) {
@@ -91,41 +100,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _setFriction(Friction friction) async {
+    riseHaptic();
     await PresetService.setFriction(friction);
     if (mounted) setState(() => _friction = friction);
   }
 
   Future<void> _pickPreset() async {
-    final selected = await showModalBottomSheet<PersonaPreset>(
+    final selected = await showRiseChoiceSheet<PersonaPreset>(
       context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Persona',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-                ),
-              ),
-            ),
-            for (final p in presets)
-              ListTile(
-                leading: Text(p.icon, style: const TextStyle(fontSize: 20)),
-                title: Text(p.displayName),
-                subtitle: Text(p.tagline),
-                trailing: _preset?.id == p.id
-                    ? const Icon(Icons.check, color: AppColors.primary)
-                    : null,
-                onTap: () => Navigator.pop(context, p),
-              ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
+      title: 'Persona',
+      selected: _preset,
+      choices: [
+        for (final p in presets)
+          RiseChoice(
+            value: p,
+            label: p.displayName,
+            subtitle: p.tagline,
+            leading: Text(p.icon, style: const TextStyle(fontSize: 20)),
+          ),
+      ],
     );
 
     if (selected == null) return;
@@ -138,29 +131,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+      return const CupertinoPageScaffold(
+        backgroundColor: AppColors.background,
+        navigationBar: RiseNavBar(title: 'Settings'),
+        child: RiseLoading(),
       );
     }
 
     final groups = _visibleGroups();
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
-        children: [
-          _SearchField(
-            value: _query,
-            onChanged: (v) => setState(() => _query = v),
-          ),
-          for (final group in groups) ...[
-            _GroupHeader(group.title),
-            Card(
-              child: Column(children: group.rows),
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.background,
+      navigationBar: const RiseNavBar(title: 'Settings'),
+      child: CustomScrollView(
+        physics: const BouncingScrollPhysics(),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                RiseSearchField(
+                  controller: _searchController,
+                  placeholder: 'Search settings',
+                  onChanged: (v) => setState(() => _query = v),
+                ),
+                for (final group in groups) ...[
+                  RiseSectionHeader(group.title),
+                  RiseGroupedList(children: group.rows),
+                ],
+                if (groups.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 40),
+                    child: Center(
+                      child: Text(
+                        'Nothing matches "$_query"',
+                        style: AppType.footnote
+                            .copyWith(color: AppColors.onSurfaceVariant),
+                      ),
+                    ),
+                  ),
+              ]),
             ),
-          ],
-          if (groups.isEmpty) const _NoResults(query: ''),
+          ),
         ],
       ),
     );
@@ -178,55 +190,89 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final groups = <_Group>[];
 
     final personaRows = <Widget>[
-      _NavRow(
-        icon: Icons.person_outline,
-        label: 'Persona',
-        value: _preset?.displayName ?? 'None',
-        onTap: _pickPreset,
-        keywords: 'persona preset student worker sleeper shift biohacker',
-      ),
-      _FrictionRow(
-        value: _friction,
-        onChanged: _setFriction,
-        keywords: 'friction adhd difficulty morning effort',
-      ),
-    ].where((row) => row is _NavRow
-        ? matches((row).label, (row).keywords)
-        : matches('Morning friction', 'friction adhd difficulty morning effort')).toList();
+      if (matches(
+        'Persona',
+        'persona preset student worker sleeper shift biohacker',
+      ))
+        RiseRow(
+          title: 'Persona',
+          value: _preset?.displayName ?? 'None',
+          showChevron: true,
+          onTap: _pickPreset,
+        ),
+      if (matches(
+        'Morning friction',
+        'friction adhd difficulty morning effort',
+      ))
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Morning friction', style: AppType.body),
+              const SizedBox(height: 4),
+              Text(
+                'How much effort it takes to dismiss the alarm. Independent of '
+                'your persona.',
+                style: AppType.footnote
+                    .copyWith(color: AppColors.onSurfaceVariant),
+              ),
+              const SizedBox(height: 12),
+              RiseSegmented<Friction>(
+                items: const {
+                  Friction.low: 'Low',
+                  Friction.normal: 'Normal',
+                  Friction.high: 'High',
+                },
+                value: _friction,
+                onChanged: _setFriction,
+              ),
+            ],
+          ),
+        ),
+    ];
 
     if (personaRows.isNotEmpty) {
       groups.add(_Group('Persona', personaRows));
     }
 
     final sleepRows = <Widget>[
-      _SwitchRow(
-        icon: Icons.sensors,
-        label: 'Automatic sleep tracking',
-        subtitle: 'Start tracking when you go to bed',
-        value: _autoTracking,
-        onChanged: _setAutoTracking,
-      ),
-      _SwitchRow(
-        icon: Icons.notifications_none,
-        label: 'Bedtime reminder',
-        subtitle: 'A nudge when it is time for bed',
-        value: _bedtimeReminder,
-        onChanged: _setBedtimeReminder,
-      ),
-      _NavRow(
-        icon: Icons.bedtime_outlined,
-        label: 'Bedtime',
-        value: _fmtTime(_bedtime),
-        onTap: _pickBedtime,
-        keywords: 'bedtime sleep time night',
-      ),
-    ].where((row) {
-      if (row is _SwitchRow) {
-        return matches(row.label, '${row.label} ${row.subtitle}');
-      }
-      final nav = row as _NavRow;
-      return matches(nav.label, nav.keywords);
-    }).toList();
+      if (matches(
+        'Automatic sleep tracking',
+        'automatic sleep tracking start when you go to bed',
+      ))
+        RiseRow(
+          icon: CupertinoIcons.moon_stars,
+          title: 'Automatic sleep tracking',
+          subtitle: 'Start tracking when you go to bed',
+          showChevron: false,
+          trailing: RiseSwitch(
+            value: _autoTracking,
+            onChanged: _setAutoTracking,
+          ),
+        ),
+      if (matches(
+        'Bedtime reminder',
+        'bedtime reminder nudge when it is time for bed',
+      ))
+        RiseRow(
+          icon: CupertinoIcons.bell,
+          title: 'Bedtime reminder',
+          subtitle: 'A nudge when it is time for bed',
+          showChevron: false,
+          trailing: RiseSwitch(
+            value: _bedtimeReminder,
+            onChanged: _setBedtimeReminder,
+          ),
+        ),
+      if (matches('Bedtime', 'bedtime sleep time night'))
+        RiseRow(
+          icon: CupertinoIcons.clock,
+          title: 'Bedtime',
+          value: _fmtTime(_bedtime),
+          onTap: _pickBedtime,
+        ),
+    ];
 
     if (sleepRows.isNotEmpty) {
       groups.add(_Group('Sleep tracking', sleepRows));
@@ -243,192 +289,4 @@ class _Group {
   const _Group(this.title, this.rows);
   final String title;
   final List<Widget> rows;
-}
-
-class _SearchField extends StatefulWidget {
-  const _SearchField({required this.value, required this.onChanged});
-
-  final String value;
-  final ValueChanged<String> onChanged;
-
-  @override
-  State<_SearchField> createState() => _SearchFieldState();
-}
-
-class _SearchFieldState extends State<_SearchField> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.value);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
-        controller: _controller,
-        onChanged: widget.onChanged,
-        decoration: const InputDecoration(
-          hintText: 'Search settings',
-          isDense: true,
-          contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        ),
-      ),
-    );
-  }
-}
-
-class _GroupHeader extends StatelessWidget {
-  const _GroupHeader(this.title);
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-        child: Text(
-          title.toUpperCase(),
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 1.1,
-            color: AppColors.onSurfaceVariant,
-          ),
-        ),
-      );
-}
-
-class _NavRow extends StatelessWidget {
-  const _NavRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.onTap,
-    this.keywords = '',
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final VoidCallback onTap;
-  final String keywords;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(icon, size: 20, color: AppColors.onSurfaceVariant),
-      title: Text(label, style: const TextStyle(fontSize: 14.5)),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            value,
-            style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant),
-          ),
-          const SizedBox(width: 6),
-          Icon(Icons.chevron_right, size: 18, color: AppColors.onSurfaceFaint),
-        ],
-      ),
-      onTap: onTap,
-    );
-  }
-}
-
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({
-    required this.icon,
-    required this.label,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final IconData icon;
-  final String label;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(icon, size: 20, color: AppColors.onSurfaceVariant),
-      title: Text(label, style: const TextStyle(fontSize: 14.5)),
-      subtitle: Text(
-        subtitle,
-        style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
-      ),
-      trailing: Switch(value: value, onChanged: onChanged),
-    );
-  }
-}
-
-class _FrictionRow extends StatelessWidget {
-  const _FrictionRow({
-    required this.value,
-    required this.onChanged,
-    this.keywords = '',
-  });
-
-  final Friction value;
-  final ValueChanged<Friction> onChanged;
-  final String keywords;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Morning friction',
-            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'How much effort it takes to dismiss the alarm. Independent of your persona.',
-            style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<Friction>(
-              segments: const [
-                ButtonSegment(value: Friction.low, label: Text('Low')),
-                ButtonSegment(value: Friction.normal, label: Text('Normal')),
-                ButtonSegment(value: Friction.high, label: Text('High')),
-              ],
-              selected: {value},
-              showSelectedIcon: false,
-              onSelectionChanged: (s) => onChanged(s.first),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NoResults extends StatelessWidget {
-  const _NoResults({required this.query});
-
-  final String query;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 40),
-      child: Center(
-        child: Text(
-          'Nothing matches "$query"',
-          style: TextStyle(color: AppColors.onSurfaceVariant, fontSize: 13),
-        ),
-      ),
-    );
-  }
 }
