@@ -139,7 +139,7 @@ class _NapTimerScreenState extends State<NapTimerScreen> {
                 });
               },
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
+                duration: AppMotion.adapt(context, AppMotion.small),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
                   color: isSelected 

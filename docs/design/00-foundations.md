@@ -104,8 +104,13 @@ animations. Durations in ms.
 | **Micro** | 60–100 | Press feedback | button scale, ripple |
 | **Small** | 100–300 | Show / hide | dialogs, Advanced expand, chevron |
 | **Medium** | 200–600 | Move / rotate | cards, page content |
-| **Large** | 300 + 50/66 stagger | Screen transitions | route pushes |
+| **Large** | 400 + 50 stagger | Screen transitions | route pushes |
 | **Ambient** | 600–3000 | Decorative loops | empty states, loading |
+
+Concrete code tokens: `AppMotion.micro` 100ms, `AppMotion.small` 200ms,
+`AppMotion.medium` 350ms (Apple HIG `.regular`), `AppMotion.large` 400ms
+(Apple HIG `.slow`), `AppMotion.stagger` 50ms. Wrap durations in
+`AppMotion.adapt(context, d)` to honour the OS reduce-motion setting.
 
 Rules:
 
@@ -113,6 +118,9 @@ Rules:
 - The Advanced section uses a **200ms cross-fade**.
 - The chevron rotates over **200ms**.
 - Never animate a value the user is directly manipulating.
+
+Touch targets use `AppSizes.minTouchTarget = 48dp` (Apple HIG minimum is
+44pt; Android asks for 48dp) and `AppSizes.actionSpacing = 56dp`.
 
 ## Components
 

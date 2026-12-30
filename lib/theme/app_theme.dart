@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
 /// Rise's colour system.
@@ -71,6 +72,52 @@ class AppColors {
   static const gutter = 16.0;
 }
 
+/// Layout measurements calibrated to Apple's Human Interface Guidelines and
+/// Android's platform guidance.
+///
+/// Apple's HIG minimum touch target is 44pt; Android asks for 48dp. We follow
+/// the larger number because the audience uses these controls half-asleep.
+class AppSizes {
+  AppSizes._();
+
+  /// Minimum interactive target: 48dp (exceeds Apple's 44pt minimum).
+  static const double minTouchTarget = 48.0;
+
+  /// Room between two primary actions. Apple's layout guidance puts button
+  /// centres at least 60pt apart; 56dp keeps that intent on Android.
+  static const double actionSpacing = 56.0;
+
+  /// Body copy size (Apple HIG body default is 17pt).
+  static const double body = 15.0;
+  static const double bodyLarge = 17.0;
+}
+
+/// Motion tokens from the five-tier scale in the design brief, calibrated
+/// against Apple's HIG durations (`.fast` ≈ 250 ms, `.regular` ≈ 350 ms,
+/// `.slow` ≈ 400 ms). Never invent a duration outside these tiers.
+class AppMotion {
+  AppMotion._();
+
+  /// 60–100 ms: press feedback, ripple, switches.
+  static const Duration micro = Duration(milliseconds: 100);
+
+  /// 100–300 ms: show/hide, small cross-fades, expand/collapse.
+  static const Duration small = Duration(milliseconds: 200);
+
+  /// 200–600 ms: larger moves. Sits at HIG `.regular` (350 ms).
+  static const Duration medium = Duration(milliseconds: 350);
+
+  /// Route transitions. Sits at HIG `.slow` (400 ms).
+  static const Duration large = Duration(milliseconds: 400);
+
+  /// Stagger step for sequential items inside [large].
+  static const Duration stagger = Duration(milliseconds: 50);
+
+  /// Collapses [duration] to zero when the OS "reduce motion" setting is on.
+  static Duration adapt(BuildContext context, Duration duration) =>
+      MediaQuery.of(context).reduceMotion ? Duration.zero : duration;
+}
+
 /// Replaces the weight on a style with an explicit variable-font axis.
 ///
 /// Inter is a variable font; setting `fontWeight` alone does not move the
@@ -94,6 +141,8 @@ ThemeData buildAppTheme() {
     brightness: Brightness.dark,
     scaffoldBackgroundColor: AppColors.background,
     canvasColor: AppColors.background,
+    materialTapTargetSize: MaterialTapTargetSize.padded,
+    visualDensity: VisualDensity.standard,
   );
 
   final colorScheme = const ColorScheme.dark(
@@ -132,8 +181,10 @@ ThemeData buildAppTheme() {
           titleLarge: _w(base.textTheme.titleLarge, 600),
           titleMedium: _w(base.textTheme.titleMedium, 600),
           titleSmall: _w(base.textTheme.titleSmall, 600),
-          bodyLarge: _w(base.textTheme.bodyLarge, 400),
-          bodyMedium: _w(base.textTheme.bodyMedium, 400),
+          bodyLarge: _w(base.textTheme.bodyLarge, 400)
+              .copyWith(fontSize: AppSizes.bodyLarge, height: 1.4),
+          bodyMedium: _w(base.textTheme.bodyMedium, 400)
+              .copyWith(fontSize: AppSizes.body, height: 1.4),
           bodySmall: _w(base.textTheme.bodySmall, 400),
           labelLarge: _w(base.textTheme.labelLarge, 600),
           labelMedium: _w(base.textTheme.labelMedium, 500),
@@ -214,7 +265,8 @@ ThemeData buildAppTheme() {
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.onPrimary,
         elevation: 0,
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        minimumSize: const Size(64, AppSizes.minTouchTarget),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppColors.radiusButton),
         ),
@@ -223,17 +275,36 @@ ThemeData buildAppTheme() {
     ),
 
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(foregroundColor: AppColors.onSurfaceVariant),
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.onSurfaceVariant,
+        minimumSize: const Size(AppSizes.minTouchTarget, AppSizes.minTouchTarget),
+      ),
     ),
 
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: AppColors.onSurface,
+        minimumSize: const Size(64, AppSizes.minTouchTarget),
         side: const BorderSide(color: AppColors.outline),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppColors.radiusButton),
         ),
       ),
+    ),
+
+    iconButtonTheme: const IconButtonThemeData(
+      style: ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(
+          Size.square(AppSizes.minTouchTarget),
+        ),
+      ),
+    ),
+
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      },
     ),
 
     inputDecorationTheme: InputDecorationTheme(

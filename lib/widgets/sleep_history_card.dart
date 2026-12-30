@@ -37,7 +37,7 @@ class SleepHistoryCard extends StatelessWidget {
             children: [
               _Row(record: record, expanded: expanded),
               AnimatedCrossFade(
-                duration: const Duration(milliseconds: 200),
+                duration: AppMotion.adapt(context, AppMotion.small),
                 firstCurve: Curves.easeOutCubic,
                 secondCurve: Curves.easeOutCubic,
                 sizeCurve: Curves.easeOutCubic,
@@ -133,7 +133,7 @@ class _Row extends StatelessWidget {
         const SizedBox(width: 4),
         AnimatedRotation(
           turns: expanded ? 0.5 : 0.0,
-          duration: const Duration(milliseconds: 200),
+          duration: AppMotion.adapt(context, AppMotion.small),
           curve: Curves.easeOutCubic,
           child: Icon(
             Icons.expand_more,

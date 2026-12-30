@@ -269,7 +269,7 @@ class _SquatMissionState extends State<SquatMission> {
               
               // Status indicator
               AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
+                duration: AppMotion.adapt(context, AppMotion.medium),
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 decoration: BoxDecoration(
                   color: _isGoingDown

@@ -202,7 +202,7 @@ class _SleepHistoryScreenState extends State<SleepHistoryScreen> {
                         ),
                       const SizedBox(height: 4),
                       AnimatedContainer(
-                        duration: const Duration(milliseconds: 400),
+                        duration: AppMotion.adapt(context, AppMotion.large),
                         curve: Curves.easeOutCubic,
                         width: 30,
                         height: (120 * heightFactor).clamp(8, 120),
