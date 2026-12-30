@@ -92,6 +92,7 @@ Future<void> _requestPermissions() async {
     await Permission.scheduleExactAlarm.request();
   }
 
-  // Camera permission (for missions)
-  await Permission.camera.request();
+  // Camera permission is NOT requested here (#140): only photo/barcode missions
+  // need it, so it is requested lazily when one of those missions starts rather
+  // than prompting every user on every launch.
 }
