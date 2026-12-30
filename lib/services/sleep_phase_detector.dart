@@ -74,20 +74,6 @@ class _Moving {
   final int period;
   final List<double> _values = [];
 
-  /// Pushes [value] and returns the sum over the last [period] values.
-  double sum(double value) {
-    _values.add(value);
-    while (_values.length > period + 1) {
-      _values.removeAt(0);
-    }
-    final start = _values.length > period ? _values.length - period : 0;
-    var total = 0.0;
-    for (var i = start; i < _values.length; i++) {
-      total += _values[i];
-    }
-    return total;
-  }
-
   /// Pushes [value] and returns the [quantile] over the last [period] values.
   ///
   /// [quantile] is in the range 0..1. Uses linear interpolation between the
@@ -121,7 +107,6 @@ class _Moving {
 /// app's `IActivityAggregator.Result.hasNoData()`.
 class SleepPhaseDetector {
   SleepPhaseDetector({
-    this.isSmartWatch = false,
     this.sensitivity = MovementSensitivity.standard,
   });
 
@@ -150,10 +135,6 @@ class SleepPhaseDetector {
   /// Quantile used for the scaling maximum.
   static const double _maxQuantile = 0.995;
 
-  /// Whether the samples come from a wearable accelerometer, which uses a
-  /// longer short window.
-  final bool isSmartWatch;
-
   /// "Movement intensity" setting.
   final MovementSensitivity sensitivity;
 
@@ -175,8 +156,8 @@ class SleepPhaseDetector {
   /// Number of points fed in so far.
   int get pointCount => _pointsCount;
 
-  /// Short window length: 1 minute on the phone, 2 minutes on a wearable.
-  int get _shortWindowLength => isSmartWatch ? 12 : 6;
+  /// Short window length: 1 minute (six 10 s points) on the phone.
+  static const int _shortWindowLength = 6;
 
   /// Long window length: 5 minutes.
   static const int _longWindowLength = 30;
@@ -263,10 +244,15 @@ class SleepPhaseDetector {
   }
 
   /// Resets the phase state machine (not the activity classifier).
+  ///
+  /// [callCount] is reset too (#197): it drives the warm-up floor scaling, so
+  /// keeping a stale count after a missing-data reset would suppress that
+  /// floor for the rest of the session.
   void _resetPhase() {
     _highActivityWindow.clear();
     _someActivityWindow.clear();
     _pointsCount = 0;
+    _callCount = 0;
     _phase = SleepPhase.unknown;
   }
 
@@ -293,14 +279,18 @@ class SleepPhaseDetector {
   bool get _isLastDataMissing =>
       _missingWindow.isNotEmpty && _missingWindow.last;
 
-  /// Ratio of missing points over the last 5 minutes.
+  /// Ratio of missing points over the observed window.
+  ///
+  /// Divides by the number of points actually seen (#198), not the assumed
+  /// full 5-minute window, so missing samples are weighted correctly during
+  /// warm-up when the window has not filled yet.
   double _missingRatio() {
     if (_missingWindow.isEmpty) return 0.0;
     var missing = 0;
     for (final value in _missingWindow) {
       if (value) missing++;
     }
-    return missing / _longWindowLength;
+    return missing / _missingWindow.length;
   }
 
   static void _pushWindow(List<double> window, double value, int length) {
