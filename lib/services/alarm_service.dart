@@ -155,42 +155,30 @@ class AlarmService {
     }
   }
   
-  /// Start the native sleep-tracking service for [alarm].
+  /// Schedule a snooze ring through AlarmManager.
   ///
-  /// The service samples the accelerometer all night and fires the alarm early
-  /// once it sees light sleep inside [earliestFireTime].
-  static Future<void> startSleepTracking(
-    Alarm alarm, {
-    required DateTime earliestFireTime,
+  /// This is an alarm, not a notification: the Flutter process may be killed
+  /// before the snooze expires. The native side uses a separate PendingIntent
+  /// request code, so snoozing never overwrites the alarm's next repeat.
+  static Future<void> scheduleSnooze({
+    required int alarmId,
+    required DateTime triggerTime,
+    required String missionType,
+    required int difficulty,
+    bool gentleEnabled = false,
+    int gentleDurationMs = 0,
   }) async {
-    final triggerTime = alarm.repeatDays.isEmpty
-        ? alarm.time
-        : calculateNextAlarmTime(alarm);
-
-    await _channel.invokeMethod('startSleepTracking', {
-      'alarmId': alarm.id,
-      'triggerTime': triggerTime.millisecondsSinceEpoch,
-      'earliestFireTime': earliestFireTime.millisecondsSinceEpoch,
-      'missionType': alarm.missionType.name,
-      'difficulty': alarm.missionDifficulty,
-    });
-  }
-
-  /// Stop the native sleep-tracking service.
-  static Future<void> stopSleepTracking() async {
     try {
-      await _channel.invokeMethod('stopSleepTracking');
+      await _channel.invokeMethod('scheduleSnooze', {
+        'alarmId': alarmId,
+        'triggerTime': triggerTime.millisecondsSinceEpoch,
+        'missionType': missionType,
+        'difficulty': difficulty,
+        'gentleEnabled': gentleEnabled,
+        'gentleDurationMs': gentleDurationMs,
+      });
     } catch (e) {
-      logError('❌ Error stopping sleep tracking: $e');
-    }
-  }
-
-  /// Whether the native tracking service is currently running.
-  static Future<bool> isSleepTracking() async {
-    try {
-      return await _channel.invokeMethod<bool>('isSleepTracking') ?? false;
-    } catch (_) {
-      return false;
+      logError('❌ Error scheduling snooze: $e');
     }
   }
 

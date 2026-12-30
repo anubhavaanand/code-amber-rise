@@ -153,61 +153,16 @@ class NotificationService {
     }
   }
   
-  /// Cancel all notifications for an alarm
+  /// Cancel all Flutter notifications for an alarm.
+  ///
+  /// The ringing alarm, snooze and wake-up check are AlarmManager alarms, not
+  /// Flutter notifications; only the main notification id and the iOS cascade
+  /// remain here.
   static Future<void> cancelAlarmNotifications(int alarmId) async {
-    // Cancel main notification
     await _notifications.cancel(alarmId);
-    
-    // Cancel wake-up check
-    await _notifications.cancel(alarmId + 10000);
-    
-    // Cancel snooze notification
-    await _notifications.cancel(alarmId + 20000);
-    
-    // Cancel iOS cascade (32 notifications)
     for (int i = 0; i < 32; i++) {
       await _notifications.cancel(alarmId * 100 + i);
     }
-  }
-  
-  /// Schedule a snooze notification
-  static Future<void> scheduleSnooze(
-    int alarmId,
-    DateTime snoozeTime,
-    String missionType,
-    int difficulty,
-  ) async {
-    final scheduledTime = tz.TZDateTime.from(snoozeTime, tz.local);
-    
-    await _notifications.zonedSchedule(
-      alarmId + 20000, // Offset ID for snooze
-      '⏰ Snooze Time Up!',
-      'Complete your mission to wake up',
-      scheduledTime,
-      const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'alarm_channel',
-          'Alarms',
-          importance: Importance.max,
-          priority: Priority.high,
-          fullScreenIntent: true,
-          category: AndroidNotificationCategory.alarm,
-          ongoing: true,
-          autoCancel: false,
-          playSound: true,
-          enableVibration: true,
-        ),
-        iOS: DarwinNotificationDetails(
-          presentAlert: true,
-          presentSound: true,
-          interruptionLevel: InterruptionLevel.critical,
-        ),
-      ),
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
-      payload: '$alarmId|$missionType|$difficulty',
-    );
   }
   
   static void Function()? _bedtimeTapCallback;

@@ -41,11 +41,12 @@ class AlarmReceiver : BroadcastReceiver() {
         
         Log.d(TAG, "Processing alarm #$alarmId at $alarmTime")
 
-        // The nominal alarm is now ringing, so the smart-alarm sensor service
-        // must stop or it could fire the same alarm a second time. Any pending
-        // wake-up check notification for this alarm is also stale now.
+        // The alarm is ringing, so the smart-alarm sensor service must stop or
+        // it could fire the same alarm a second time. Any pending wake-up check
+        // or stale snooze for this alarm is stale too.
         SleepTrackingService.stop(context)
         WakeUpCheck.cancel(context, alarmId)
+        AlarmScheduler.cancelSnooze(context, alarmId)
         
         // Start the foreground service to handle alarm
         val serviceIntent = Intent(context, AlarmService::class.java).apply {
@@ -82,6 +83,10 @@ class AlarmReceiver : BroadcastReceiver() {
  */
 object AlarmScheduler {
     private const val TAG = "AlarmScheduler"
+
+    // Snooze intents use their own request-code offset so a snooze never
+    // overwrites the alarm's own PendingIntent (or its next repeat).
+    const val SNOOZE_REQUEST_CODE_OFFSET = 4_000_000
     
     /**
      * Schedule an exact alarm that will wake the device from Doze mode
@@ -226,10 +231,70 @@ object AlarmScheduler {
         // behind would start the sensor service for a cancelled alarm.
         cancelTrackingStart(context, alarmId)
 
-        // A disabled or deleted alarm must not re-ring through a wake-up check.
+        // A disabled or deleted alarm must not re-ring through a wake-up check
+        // or a pending snooze.
         WakeUpCheck.cancel(context, alarmId)
+        cancelSnooze(context, alarmId)
 
         Log.d(TAG, "Alarm #$alarmId cancelled")
+    }
+
+    /**
+     * Schedule a snooze ring through AlarmManager.
+     *
+     * A local notification cannot wake a killed app reliably, and sharing the
+     * alarm's PendingIntent would overwrite tomorrow's repeating occurrence.
+     */
+    fun scheduleSnooze(
+        context: Context,
+        alarmId: Int,
+        triggerTime: Long,
+        missionType: String,
+        difficulty: Int,
+        gentleEnabled: Boolean = false,
+        gentleDurationMs: Int = 0,
+    ) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
+            putExtra(AlarmReceiver.EXTRA_ALARM_TIME, triggerTime)
+            putExtra(AlarmReceiver.EXTRA_MISSION_TYPE, missionType)
+            putExtra(AlarmReceiver.EXTRA_DIFFICULTY, difficulty)
+            putExtra(AlarmReceiver.EXTRA_GENTLE_ENABLED, gentleEnabled)
+            putExtra(AlarmReceiver.EXTRA_GENTLE_DURATION_MS, gentleDurationMs)
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            alarmId + SNOOZE_REQUEST_CODE_OFFSET,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val showIntent = PendingIntent.getActivity(
+            context,
+            alarmId + SNOOZE_REQUEST_CODE_OFFSET,
+            Intent(context, AlarmRingActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        alarmManager.setAlarmClock(
+            AlarmManager.AlarmClockInfo(triggerTime, showIntent),
+            pendingIntent,
+        )
+        Log.d(TAG, "Alarm #$alarmId snoozed until ${java.util.Date(triggerTime)}")
+    }
+
+    /** Cancel a pending snooze for [alarmId]. */
+    fun cancelSnooze(context: Context, alarmId: Int) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            alarmId + SNOOZE_REQUEST_CODE_OFFSET,
+            Intent(context, AlarmReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        alarmManager.cancel(pendingIntent)
+        pendingIntent.cancel()
     }
     
     /**
