@@ -1,7 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../models/persona_preset.dart';
 import '../services/preset_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/rise_button.dart';
+import '../widgets/rise_ui.dart';
 
 /// First-run onboarding.
 ///
@@ -27,7 +30,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _next() {
     if (_selected == null) return;
     setState(() {
-      _selected = _selected;
       _friction = _selected!.friction;
       _step = 1;
     });
@@ -45,8 +47,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       widget.onDone();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to save settings: $e')),
+      showRiseAlert<void>(
+        context: context,
+        title: 'Couldn’t save settings',
+        message: 'Failed to save settings: $e',
+        actions: [
+          riseAlertAction('OK', () => Navigator.of(context).pop(), isDefault: true),
+        ],
       );
     } finally {
       if (mounted) {
@@ -57,12 +64,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Rise'),
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.background,
+      navigationBar: const RiseNavBar(
+        title: 'Rise',
         automaticallyImplyLeading: false,
       ),
-      body: SafeArea(
+      child: SafeArea(
         child: _step == 0 ? _buildPersonaStep() : _buildReviewStep(),
       ),
     );
@@ -70,41 +78,40 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _buildPersonaStep() {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
       children: [
-        Text('How do you want to wake up?',
-            style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 6),
+        Text('How do you want to wake up?', style: AppType.title1),
+        const SizedBox(height: 8),
         Text(
           'Pick the one closest to your life. You can change it later, and every '
           'setting stays editable.',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+          style: AppType.body.copyWith(color: AppColors.onSurfaceVariant),
         ),
-        const SizedBox(height: 16),
-        ...presets.map(
-          (preset) => Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            child: RadioListTile<PersonaPreset>(
-              value: preset,
-              groupValue: _selected,
-              onChanged: (value) => setState(() => _selected = value),
-              title: Row(
-                children: [
-                  Text(preset.icon, style: const TextStyle(fontSize: 20)),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(preset.displayName)),
-                ],
+        const SizedBox(height: 20),
+        RiseGroupedList(
+          children: [
+            for (final preset in presets)
+              RiseRow(
+                leading: Text(preset.icon, style: const TextStyle(fontSize: 22)),
+                title: preset.displayName,
+                subtitle: preset.tagline,
+                showChevron: false,
+                trailing: _selected?.id == preset.id
+                    ? const Icon(
+                        CupertinoIcons.check_mark,
+                        size: 20,
+                        color: AppColors.primary,
+                      )
+                    : null,
+                onTap: () => setState(() => _selected = preset),
               ),
-              subtitle: Text(preset.tagline),
-            ),
-          ),
+          ],
         ),
-        const SizedBox(height: 8),
-        FilledButton(
+        const SizedBox(height: 24),
+        RiseButton.primary(
+          label: 'Continue',
+          expand: true,
           onPressed: _selected == null ? null : _next,
-          child: const Text('Continue'),
         ),
       ],
     );
@@ -116,74 +123,55 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ..sort((a, b) => a.key.compareTo(b.key));
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
       children: [
-        Text('Here is what ${preset.displayName} sets',
-            style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 6),
+        Text('Here is what ${preset.displayName} sets', style: AppType.title1),
+        const SizedBox(height: 8),
         Text(
           'Nothing is written until you confirm. After this you can change any of '
           'it in Settings.',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+          style: AppType.body.copyWith(color: AppColors.onSurfaceVariant),
+        ),
+        const SizedBox(height: 20),
+        RiseGroupedList(
+          children: [
+            for (final entry in changes)
+              RiseRow(
+                title: _humanize(entry.key),
+                value: _format(entry.value),
+                showChevron: false,
               ),
+          ],
         ),
-        const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Column(
-              children: [
-                for (final entry in changes)
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(_humanize(entry.key)),
-                    trailing: Text(_format(entry.value)),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text('Morning friction',
-            style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 24),
+        Text('Morning friction', style: AppType.title3),
         const SizedBox(height: 4),
         Text(
           'How much effort it takes to dismiss the alarm. This is independent of '
           'your persona, and you can change it any time.',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+          style: AppType.footnote.copyWith(color: AppColors.onSurfaceVariant),
         ),
-        const SizedBox(height: 8),
-        SegmentedButton<Friction>(
-          segments: const [
-            ButtonSegment(value: Friction.low, label: Text('Low')),
-            ButtonSegment(value: Friction.normal, label: Text('Normal')),
-            ButtonSegment(value: Friction.high, label: Text('High')),
-          ],
-          selected: {_friction},
-          onSelectionChanged: (selection) =>
-              setState(() => _friction = selection.first),
+        const SizedBox(height: 12),
+        RiseSegmented<Friction>(
+          items: const {
+            Friction.low: 'Low',
+            Friction.normal: 'Normal',
+            Friction.high: 'High',
+          },
+          value: _friction,
+          onChanged: (value) => setState(() => _friction = value),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 28),
         Row(
           children: [
-            TextButton(
+            RiseButton.ghost(
+              label: 'Back',
               onPressed: _saving ? null : () => setState(() => _step = 0),
-              child: const Text('Back'),
             ),
             const Spacer(),
-            FilledButton(
+            RiseButton.primary(
+              label: _saving ? 'Saving…' : 'Start using Rise',
               onPressed: _saving ? null : _apply,
-              child: _saving
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Start using Rise'),
             ),
           ],
         ),
