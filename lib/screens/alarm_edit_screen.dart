@@ -115,37 +115,62 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
     if (_saving) return;
     setState(() => _saving = true);
 
-    final now = DateTime.now();
-    final time = DateTime(
-      now.year,
-      now.month,
-      now.day,
-      _selectedTime.hour,
-      _selectedTime.minute,
-    );
+    try {
+      final now = DateTime.now();
+      final time = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        _selectedTime.hour,
+        _selectedTime.minute,
+      );
 
-    final label = _labelController.text.trim();
-    widget.alarm
-      ..time = time
-      ..label = label.isEmpty ? 'Alarm' : label
-      ..missionType = _selectedMission
-      ..missionDifficulty = _difficulty
-      ..wakeUpCheckEnabled = _wakeUpCheck
-      ..repeatDays = (_repeatDays.toList()..sort())
-      ..soundPath = _selectedSound
-      ..vibrate = _vibrate
-      ..smartAlarmEnabled = _smartAlarm
-      ..smartAlarmWindowMinutes = _smartWindow
-      ..gentleWakeEnabled = _gentleWake
-      ..gentleWakeDurationSeconds = _gentleSeconds
-      ..snoozeDurationMinutes = _snoozeMinutes
-      ..maxSnoozeCount = _maxSnooze;
+      final label = _labelController.text.trim();
+      widget.alarm
+        ..time = time
+        ..label = label.isEmpty ? 'Alarm' : label
+        ..missionType = _selectedMission
+        ..missionDifficulty = _difficulty
+        ..wakeUpCheckEnabled = _wakeUpCheck
+        ..repeatDays = (_repeatDays.toList()..sort())
+        ..soundPath = _selectedSound
+        ..vibrate = _vibrate
+        ..smartAlarmEnabled = _smartAlarm
+        ..smartAlarmWindowMinutes = _smartWindow
+        ..gentleWakeEnabled = _gentleWake
+        ..gentleWakeDurationSeconds = _gentleSeconds
+        ..snoozeDurationMinutes = _snoozeMinutes
+        ..maxSnoozeCount = _maxSnooze;
 
-    await AlarmService.scheduleAlarm(widget.alarm);
+      // scheduleAlarm returns false (and rolls the alarm back) when the OS
+      // refuses to arm it; it can still throw on a DB failure. Either way the
+      // editor must not be left stuck with _saving true (#178).
+      final scheduled = await AlarmService.scheduleAlarm(widget.alarm);
 
-    if (!mounted) return;
-    setState(() => _saving = false);
-    Navigator.of(context).pop();
+      if (!mounted) return;
+      if (!scheduled) {
+        setState(() => _saving = false);
+        showRiseToast(
+          context,
+          'Could not arm this alarm. Check its permissions and try again.',
+          icon: CupertinoIcons.exclamationmark_triangle_fill,
+          color: AppColors.error,
+        );
+        return;
+      }
+
+      setState(() => _saving = false);
+      Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showRiseToast(
+        context,
+        'Could not save this alarm: $e',
+        icon: CupertinoIcons.exclamationmark_triangle_fill,
+        color: AppColors.error,
+      );
+    }
   }
 
   Future<void> _delete() async {
