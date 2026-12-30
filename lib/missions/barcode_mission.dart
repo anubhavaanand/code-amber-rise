@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../theme/app_theme.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'mission_utils.dart';
@@ -83,12 +84,23 @@ class _BarcodeMissionState extends State<BarcodeMission> {
     _initScanner();
   }
   
-  void _initScanner() {
-    _controller = MobileScannerController(
-      detectionSpeed: DetectionSpeed.normal,
-      facing: CameraFacing.back,
-      torchEnabled: false,
-    );
+  Future<void> _initScanner() async {
+    // Request camera permission lazily, when a barcode mission actually starts,
+    // rather than prompting every user at app launch (#140).
+    try {
+      await Permission.camera.request();
+    } catch (_) {
+      // Permission channel unavailable (e.g. in tests); initialise the scanner
+      // anyway so mobile_scanner can surface any camera error itself.
+    }
+    if (!mounted) return;
+    setState(() {
+      _controller = MobileScannerController(
+        detectionSpeed: DetectionSpeed.normal,
+        facing: CameraFacing.back,
+        torchEnabled: false,
+      );
+    });
   }
   
   void _completeMission() {

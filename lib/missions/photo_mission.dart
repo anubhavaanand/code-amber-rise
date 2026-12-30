@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../theme/app_theme.dart';
 import 'mission_utils.dart';
 
@@ -63,6 +64,16 @@ class _PhotoMissionState extends State<PhotoMission> {
   
   Future<void> _initCamera() async {
     try {
+      // Request camera permission lazily, when a photo mission actually starts,
+      // rather than prompting every user at app launch (#140).
+      final cameraPermission = await Permission.camera.request();
+      if (!cameraPermission.isGranted) {
+        if (!mounted) return;
+        setState(() {
+          _errorMessage = 'Camera permission is needed for this mission.';
+        });
+        return;
+      }
       await _controller?.dispose();
       _controller = null;
       _cameras = await availableCameras();
