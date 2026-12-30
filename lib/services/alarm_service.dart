@@ -358,20 +358,12 @@ class AlarmService {
       case 'rescheduleAlarms':
         await rescheduleAllAlarms();
         break;
-        
-      case 'alarmTriggered':
-        final alarmId = call.arguments['alarmId'] as int;
-        logDebug('🔔 Alarm $alarmId triggered from native');
-        // Update last triggered time
-        final alarm = await _isar!.alarms.get(alarmId);
-        if (alarm != null) {
-          alarm.lastTriggered = DateTime.now();
-          await _isar!.writeTxn(() async {
-            await _isar!.alarms.put(alarm);
-          });
-        }
-        break;
-        
+
+      // There is deliberately no 'alarmTriggered' case: nothing in the native
+      // layer ever sends it, and the handler it used to route to dereferenced
+      // call.arguments unguarded (#159). Unexpected calls fall through to the
+      // default branch below.
+
       default:
         logDebug('Unknown method call: ${call.method}');
     }
