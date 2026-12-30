@@ -174,7 +174,7 @@ class _RiseAppState extends State<RiseApp> with WidgetsBindingObserver {
           case '/settings':
             return CupertinoPageRoute(
               settings: settings,
-              builder: (context) => SettingsScreen(isar: widget.isar),
+              builder: (context) => SettingsScreen(),
             );
           case '/nap':
             return CupertinoPageRoute(
