@@ -74,8 +74,21 @@ class _AlarmsTabState extends State<AlarmsTab> {
 
   Future<void> _toggle(Alarm alarm) async {
     riseHaptic();
-    await AlarmService.toggleAlarm(alarm);
+    // Capture intent before toggling: on failure the service leaves isEnabled
+    // unchanged, so reading it afterwards would describe the wrong action.
+    final turningOn = !alarm.isEnabled;
+    final ok = await AlarmService.toggleAlarm(alarm);
     await _load();
+    if (!ok && mounted) {
+      showRiseToast(
+        context,
+        turningOn
+            ? 'Could not turn this alarm on'
+            : 'Could not turn this alarm off',
+        icon: CupertinoIcons.exclamationmark_triangle_fill,
+        color: AppColors.error,
+      );
+    }
   }
 
   Future<void> _edit(Alarm? alarm) async {

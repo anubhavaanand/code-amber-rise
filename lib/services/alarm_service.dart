@@ -89,30 +89,50 @@ class AlarmService {
     return true;
   }
   
-  /// Cancel an alarm
-  static Future<void> cancelAlarm(int alarmId) async {
+  /// Cancel the native alarm.
+  ///
+  /// Returns true when the OS confirmed the cancel and false when it failed, so
+  /// callers never persist a state the native side does not match (#163).
+  static Future<bool> cancelAlarm(int alarmId) async {
     try {
       await _channel.invokeMethod('cancelAlarm', {'alarmId': alarmId});
       logDebug('🔕 Alarm $alarmId cancelled');
+      return true;
     } catch (e) {
       logError('❌ Error cancelling alarm: $e');
+      return false;
     }
   }
   
-  /// Update alarm enabled state
-  static Future<void> toggleAlarm(Alarm alarm) async {
-    alarm.isEnabled = !alarm.isEnabled;
-    
+  /// Update alarm enabled state.
+  ///
+  /// Returns false when the change could not be applied, leaving the stored
+  /// state untouched. Disabling only persists once the native cancel succeeds,
+  /// so the list never shows an alarm off while it is still armed and will ring
+  /// (#163). Enabling defers to [scheduleAlarm], which rolls back on its own.
+  static Future<bool> toggleAlarm(Alarm alarm) async {
     if (alarm.isEnabled) {
-      await scheduleAlarm(alarm);
-    } else {
-      await cancelAlarm(alarm.id);
-      
-      // Update in database
+      // Turning off: cancel natively first, persist only on success.
+      final cancelled = await cancelAlarm(alarm.id);
+      if (!cancelled) {
+        logError('❌ Alarm ${alarm.id} left enabled: native cancel failed');
+        return false;
+      }
+      alarm.isEnabled = false;
       await _isar!.writeTxn(() async {
         await _isar!.alarms.put(alarm);
       });
+      return true;
     }
+
+    // Turning on.
+    alarm.isEnabled = true;
+    final scheduled = await scheduleAlarm(alarm);
+    if (!scheduled) {
+      // scheduleAlarm already rolled isEnabled back to false and persisted it.
+      return false;
+    }
+    return true;
   }
   
   /// Delete an alarm completely
