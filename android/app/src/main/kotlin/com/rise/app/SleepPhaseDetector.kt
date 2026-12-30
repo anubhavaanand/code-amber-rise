@@ -182,7 +182,6 @@ class SleepPhaseDetector(
 
         private const val BASELINE_WINDOW = 6
         private const val NORMALIZATION_WINDOW = 720
-        private const val WARMUP_POINTS = 30
         private const val MAX_FLOOR_POINTS = 360
         private const val LONG_WINDOW_LENGTH = 30
         private const val SHORT_WINDOW_LENGTH = 6
