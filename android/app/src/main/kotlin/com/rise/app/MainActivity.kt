@@ -152,7 +152,8 @@ class MainActivity : FlutterActivity() {
             val alarmData = mapOf(
                 "alarmId" to intent.getIntExtra("alarmId", 0),
                 "missionType" to (intent.getStringExtra("missionType") ?: "math"),
-                "difficulty" to intent.getIntExtra("difficulty", 3)
+                "difficulty" to intent.getIntExtra("difficulty", 3),
+                "scheduledTime" to intent.getLongExtra("scheduledTime", 0L)
             )
             
             // If Flutter engine is ready, send immediately

@@ -26,6 +26,10 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
   late int _alarmId;
   late MissionType _missionType;
   late int _difficulty;
+
+  /// The occurrence that rang. For a smart alarm this can be before the
+  /// nominal time, so re-arming skips this occurrence rather than the clock.
+  DateTime? _firedAt;
   bool _missionStarted = false;
   bool _initialized = false;
   int _snoozeCount = 0;
@@ -55,6 +59,10 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
     _alarmId = args?['alarmId'] ?? 0;
     _missionType = _parseMissionType(args?['missionType'] ?? 'math');
     _difficulty = args?['difficulty'] ?? 3;
+    final scheduledMs = args?['scheduledTime'];
+    if (scheduledMs is int && scheduledMs > 0) {
+      _firedAt = DateTime.fromMillisecondsSinceEpoch(scheduledMs);
+    }
     
     // Keep screen on
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive);
@@ -106,8 +114,9 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
       dismissed: true,
       missionType: _missionType.name,
     );
-    // Schedule wake-up verification
-    await NotificationService.scheduleWakeUpCheck(_alarmId);
+    // Re-arm a repeating alarm for its next occurrence (or retire a one-time
+    // alarm). AlarmManager schedules are one-shot, so nothing else does this.
+    await AlarmService.rearmAfterDismiss(_alarmId, firedAt: _firedAt);
     
     // Show success message
     if (mounted) {
@@ -318,6 +327,9 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
     
     // Stop current alarm
     await AlarmService.stopAlarm();
+
+    // Repeating alarms still need tomorrow's occurrence armed.
+    await AlarmService.rearmAfterSnooze(_alarmId, firedAt: _firedAt);
 
     // Record the snooze so the stats have a count.
     await AlarmService.recordOutcome(
