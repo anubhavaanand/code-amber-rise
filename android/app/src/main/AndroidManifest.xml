@@ -20,7 +20,11 @@
         android:label="Rise"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
-        android:enableOnBackInvokedCallback="true">
+        android:enableOnBackInvokedCallback="true"
+        android:allowBackup="false">
+        <!-- allowBackup=false (#87): the Isar database, SharedPreferences and
+             the registered barcode must not be extracted via adb/cloud backup.
+             Sleep data is health data. -->
         
         <activity
             android:name=".MainActivity"
