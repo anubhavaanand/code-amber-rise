@@ -384,13 +384,24 @@ class _NapTimerScreenState extends State<NapTimerScreen> {
       missionType: _selectedMission,
     );
 
-    await widget.isar.writeTxn(() async {
-      await widget.isar.alarms.put(napAlarm);
-    });
+    try {
+      await widget.isar.writeTxn(() async {
+        await widget.isar.alarms.put(napAlarm);
+      });
 
-    await AlarmService.scheduleAlarm(napAlarm);
+      // scheduleAlarm returns false (and disables the row) when the OS refuses
+      // to arm it, and can throw on a DB failure. Either way we must not claim
+      // a nap that was never set (#193).
+      final scheduled = await AlarmService.scheduleAlarm(napAlarm);
 
-    if (mounted) {
+      if (!mounted) return;
+      if (!scheduled) {
+        await _deletePhantomNap(napAlarm.id);
+        if (!mounted) return;
+        _showNapError('Could not start this nap. Check permissions and try again.');
+        return;
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Nap alarm set for $_selectedMinutes minutes'),
@@ -398,6 +409,32 @@ class _NapTimerScreenState extends State<NapTimerScreen> {
         ),
       );
       Navigator.pop(context);
+    } catch (e) {
+      // Best-effort cleanup of the row written before the failure.
+      await _deletePhantomNap(napAlarm.id);
+      if (!mounted) return;
+      _showNapError('Could not start nap: $e');
     }
+  }
+
+  /// Remove a nap alarm row that was persisted but never armed, so the alarms
+  /// list does not show a nap that never rang (#193).
+  Future<void> _deletePhantomNap(int alarmId) async {
+    try {
+      await widget.isar.writeTxn(() async {
+        await widget.isar.alarms.delete(alarmId);
+      });
+    } catch (_) {
+      // Best-effort; the user already sees the error.
+    }
+  }
+
+  void _showNapError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: AppColors.error,
+      ),
+    );
   }
 }
