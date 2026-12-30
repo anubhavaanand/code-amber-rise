@@ -96,6 +96,35 @@ class MainActivity : FlutterActivity() {
                 "isSleepTracking" -> {
                     result.success(SleepTrackingService.isRunning)
                 }
+
+                "scheduleWakeUpCheck" -> {
+                    val alarmId = call.argument<Int>("alarmId")
+                    val missionType = call.argument<String>("missionType") ?: "math"
+                    val difficulty = call.argument<Int>("difficulty") ?: 3
+                    val delaySeconds = call.argument<Int>("delaySeconds") ?: 300
+                    if (alarmId != null) {
+                        WakeUpCheck.schedule(
+                            context = applicationContext,
+                            alarmId = alarmId,
+                            missionType = missionType,
+                            difficulty = difficulty,
+                            delayMs = delaySeconds * 1000L
+                        )
+                        result.success(true)
+                    } else {
+                        result.error("INVALID_ARGS", "Missing alarm ID", null)
+                    }
+                }
+
+                "cancelWakeUpCheck" -> {
+                    val alarmId = call.argument<Int>("alarmId")
+                    if (alarmId != null) {
+                        WakeUpCheck.cancel(applicationContext, alarmId)
+                        result.success(true)
+                    } else {
+                        result.error("INVALID_ARGS", "Missing alarm ID", null)
+                    }
+                }
                 
                 else -> {
                     result.notImplemented()

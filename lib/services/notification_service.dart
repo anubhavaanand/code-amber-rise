@@ -46,25 +46,10 @@ class NotificationService {
       enableVibration: true,
     );
     
-    // Wake-up check channel
-    const wakeCheckChannel = AndroidNotificationChannel(
-      'wake_check_channel',
-      'Wake-up Verification',
-      description: 'Verifies you are actually awake',
-      importance: Importance.max,
-      playSound: true,
-      enableVibration: true,
-    );
-    
     await _notifications
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>()
         ?.createNotificationChannel(alarmChannel);
-    
-    await _notifications
-        .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
-        ?.createNotificationChannel(wakeCheckChannel);
 
     // Bedtime reminder channel
     const bedtimeChannel = AndroidNotificationChannel(
@@ -135,36 +120,7 @@ class NotificationService {
     await _notifications.cancel(_bedtimeReminderId);
   }
   
-  /// Schedule wake-up verification notification (5 minutes after alarm dismissed)
-  static Future<void> scheduleWakeUpCheck(int alarmId) async {
-    final scheduledTime = tz.TZDateTime.now(tz.local).add(const Duration(minutes: 5));
-    
-    await _notifications.zonedSchedule(
-      alarmId + 10000, // Offset ID to avoid collision
-      '⏰ Are you still awake?',
-      'Tap to confirm you\'re up, or alarm will restart',
-      scheduledTime,
-      const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'wake_check_channel',
-          'Wake-up Verification',
-          importance: Importance.max,
-          priority: Priority.high,
-          fullScreenIntent: true,
-          category: AndroidNotificationCategory.alarm,
-        ),
-        iOS: DarwinNotificationDetails(
-          presentAlert: true,
-          presentSound: true,
-          interruptionLevel: InterruptionLevel.critical,
-        ),
-      ),
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
-    );
-  }
-  
+
   /// iOS notification cascade (32 notifications over 16 minutes)
   static Future<void> scheduleIOSAlarmCascade(
     int alarmId,

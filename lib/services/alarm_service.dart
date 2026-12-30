@@ -194,6 +194,45 @@ class AlarmService {
     }
   }
 
+  /// The alarm with [alarmId], or null when it no longer exists.
+  static Future<Alarm?> getAlarm(int alarmId) async {
+    if (_isar == null) return null;
+    return _isar!.alarms.get(alarmId);
+  }
+
+  /// Ask the native side to verify the user is really awake [delay] later.
+  ///
+  /// At [delay] the system shows a confirmation notification and, unless the
+  /// user taps "I'm awake", restarts this alarm through the normal ring path.
+  /// This is scheduled with AlarmManager rather than a Flutter notification
+  /// because the Flutter process may be gone by then.
+  static Future<void> scheduleWakeUpCheck({
+    required int alarmId,
+    required String missionType,
+    required int difficulty,
+    Duration delay = const Duration(minutes: 5),
+  }) async {
+    try {
+      await _channel.invokeMethod('scheduleWakeUpCheck', {
+        'alarmId': alarmId,
+        'missionType': missionType,
+        'difficulty': difficulty,
+        'delaySeconds': delay.inSeconds,
+      });
+    } catch (e) {
+      logError('❌ Error scheduling wake-up check: $e');
+    }
+  }
+
+  /// Cancel a pending wake-up check for [alarmId].
+  static Future<void> cancelWakeUpCheck(int alarmId) async {
+    try {
+      await _channel.invokeMethod('cancelWakeUpCheck', {'alarmId': alarmId});
+    } catch (e) {
+      logError('❌ Error cancelling wake-up check: $e');
+    }
+  }
+
   /// The earliest moment the smart alarm may fire.
   ///
   /// Mirrors `Alarm.getEarliesWakeTime`:
