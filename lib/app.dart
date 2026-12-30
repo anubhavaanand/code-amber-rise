@@ -1,3 +1,5 @@
+import 'package:flutter/cupertino.dart'
+    show CupertinoPageRoute, CupertinoPageScaffold, CupertinoTheme;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
@@ -14,6 +16,7 @@ import 'services/log.dart';
 import 'services/preset_service.dart';
 import 'services/sleep_tracking_service.dart';
 import 'theme/app_theme.dart';
+import 'widgets/rise_ui.dart';
 
 /// MethodChannel for receiving intents from native side
 const MethodChannel _intentChannel = MethodChannel('com.rise.app.intent');
@@ -108,13 +111,17 @@ class _RiseAppState extends State<RiseApp> with WidgetsBindingObserver {
       navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
+      builder: (context, child) => CupertinoTheme(
+        data: buildRiseCupertinoTheme(),
+        child: child ?? const SizedBox.shrink(),
+      ),
       initialRoute: '/',
       onGenerateRoute: (settings) {
         // Check for pending alarm data on initial route
         if (settings.name == '/' && _pendingAlarmData != null) {
           final alarmData = _pendingAlarmData;
           _pendingAlarmData = null;
-          return MaterialPageRoute(
+          return CupertinoPageRoute(
             settings: const RouteSettings(name: '/alarm-ring'),
             builder: (context) => AlarmRingScreen(initialData: alarmData),
           );
@@ -122,7 +129,7 @@ class _RiseAppState extends State<RiseApp> with WidgetsBindingObserver {
 
         switch (settings.name) {
           case '/':
-            return MaterialPageRoute(
+            return CupertinoPageRoute(
               builder: (context) => _RootGate(
                 isar: widget.isar,
                 onOnboardingDone: () {
@@ -133,12 +140,13 @@ class _RiseAppState extends State<RiseApp> with WidgetsBindingObserver {
             );
           case '/alarm-ring':
             final args = settings.arguments as Map<String, dynamic>?;
-            return MaterialPageRoute(
+            return CupertinoPageRoute(
               settings: settings,
+              fullscreenDialog: true,
               builder: (context) => AlarmRingScreen(initialData: args),
             );
           case '/alarm-new':
-            return MaterialPageRoute(
+            return CupertinoPageRoute(
               settings: settings,
               builder: (context) => AlarmEditScreen(
                 isar: widget.isar,
@@ -146,22 +154,22 @@ class _RiseAppState extends State<RiseApp> with WidgetsBindingObserver {
               ),
             );
           case '/settings':
-            return MaterialPageRoute(
+            return CupertinoPageRoute(
               settings: settings,
               builder: (context) => SettingsScreen(isar: widget.isar),
             );
           case '/nap':
-            return MaterialPageRoute(
+            return CupertinoPageRoute(
               settings: settings,
               builder: (context) => NapTimerScreen(isar: widget.isar),
             );
           case '/sleep-history':
-            return MaterialPageRoute(
+            return CupertinoPageRoute(
               settings: settings,
               builder: (context) => SleepHistoryScreen(isar: widget.isar),
             );
           default:
-            return MaterialPageRoute(
+            return CupertinoPageRoute(
               builder: (context) => _RootGate(
                 isar: widget.isar,
                 onOnboardingDone: () {
@@ -205,9 +213,7 @@ class _RootGateState extends State<_RootGate> {
       future: _configured,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
+          return const CupertinoPageScaffold(child: RiseLoading());
         }
         if (snapshot.data == true) {
           return HomeShell(isar: widget.isar);

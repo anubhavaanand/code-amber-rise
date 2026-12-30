@@ -1,16 +1,15 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../theme/app_theme.dart';
 
-/// Rise's button.
+/// Rise's button, following the HIG's three weights.
 ///
-/// Deliberately not a Material default: a capsule with a soft press animation
-/// so it feels physical rather than like a rectangle that changes colour.
-///
-/// Three weights, because a screen should never offer two equally loud choices:
 ///   [RiseButton.primary]   filled amber, the one thing to do
-///   [RiseButton.secondary] outlined, a real alternative
-///   [RiseButton.ghost]     text only, an escape hatch
+///   [RiseButton.secondary] tinted gray fill, a real alternative
+///   [RiseButton.ghost]     plain tinted text, an escape hatch
+///
+/// Press feedback is a short scale/opacity change — no ripple. The animation
+/// collapses to zero when the OS reduce-motion setting is on.
 class RiseButton extends StatefulWidget {
   const RiseButton._({
     super.key,
@@ -97,8 +96,8 @@ class _RiseButtonState extends State<RiseButton> {
     final enabled = widget.onPressed != null;
     final pressed = _pressed && enabled;
 
-    // Press feedback: a small scale, 100ms. Micro tier.
-    // Drops to instant when the OS reduce-motion setting is on.
+    // Press feedback: a small scale, 100ms (micro tier). Instant with
+    // reduce-motion on.
     final scale = pressed ? 0.97 : 1.0;
 
     return Semantics(
@@ -106,6 +105,7 @@ class _RiseButtonState extends State<RiseButton> {
       enabled: enabled,
       label: widget.label,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTapDown: (_) => _setPressed(true),
         onTapUp: (_) => _setPressed(false),
         onTapCancel: () => _setPressed(false),
@@ -117,7 +117,7 @@ class _RiseButtonState extends State<RiseButton> {
           child: AnimatedContainer(
             duration: AppMotion.adapt(context, AppMotion.micro),
             curve: Curves.easeOut,
-            height: 52,
+            height: widget.weight == _Weight.ghost ? 44 : 52,
             padding: EdgeInsets.symmetric(
               horizontal: widget.weight == _Weight.ghost ? 14 : 22,
             ),
@@ -128,14 +128,12 @@ class _RiseButtonState extends State<RiseButton> {
               children: [
                 if (widget.icon != null) ...[
                   Icon(widget.icon, size: 19, color: _foreground(enabled)),
-                  const SizedBox(width: 9),
+                  const SizedBox(width: 8),
                 ],
                 Text(
                   widget.label,
-                  style: TextStyle(
-                    fontSize: 15,
+                  style: AppType.body.copyWith(
                     fontWeight: FontWeight.w600,
-                    letterSpacing: 0.1,
                     color: _foreground(enabled),
                   ),
                 ),
@@ -148,12 +146,12 @@ class _RiseButtonState extends State<RiseButton> {
   }
 
   BoxDecoration _decoration(bool enabled, bool pressed) {
-    final base = BorderRadius.circular(26); // capsule
+    final radius = BorderRadius.circular(AppColors.radiusButton);
 
     switch (widget.weight) {
       case _Weight.primary:
         return BoxDecoration(
-          borderRadius: base,
+          borderRadius: radius,
           color: !enabled
               ? AppColors.surfaceHigh
               : pressed
@@ -162,19 +160,19 @@ class _RiseButtonState extends State<RiseButton> {
         );
       case _Weight.secondary:
         return BoxDecoration(
-          borderRadius: base,
-          color: pressed
-              ? AppColors.onSurfaceGhost
-              : Colors.transparent,
-          border: Border.all(
-            color: enabled ? AppColors.outline : AppColors.outline,
-            width: 1.5,
-          ),
+          borderRadius: radius,
+          color: !enabled
+              ? AppColors.surfaceHigh.withValues(alpha: 0.5)
+              : pressed
+                  ? AppColors.surfaceHighest
+                  : AppColors.surfaceHigh,
         );
       case _Weight.ghost:
         return BoxDecoration(
-          borderRadius: base,
-          color: pressed ? AppColors.onSurfaceGhost : Colors.transparent,
+          borderRadius: radius,
+          color: pressed
+              ? AppColors.onSurfaceGhost
+              : CupertinoColors.transparent,
         );
     }
   }
@@ -185,8 +183,9 @@ class _RiseButtonState extends State<RiseButton> {
       case _Weight.primary:
         return AppColors.onPrimary;
       case _Weight.secondary:
-      case _Weight.ghost:
         return AppColors.onSurface;
+      case _Weight.ghost:
+        return AppColors.primary;
     }
   }
 }

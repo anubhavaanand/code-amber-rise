@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +18,13 @@ void main() {
   testWidgets('resets _saving and shows error when PresetService fails', (
     tester,
   ) async {
+    // The review step is a tall list; use a tall surface so the persona list
+    // and the review actions are all built and tappable without scrolling.
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       if (call.method.startsWith('set')) {
@@ -35,20 +43,18 @@ void main() {
     // Step 0: choose a preset and tap Continue
     await tester.tap(find.text(presets.first.displayName));
     await tester.pump();
-    final continueButton = find.text('Continue');
-    await tester.scrollUntilVisible(continueButton, 200);
-    await tester.tap(continueButton);
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    // Step 1: scroll to the bottom and tap Start using Rise
-    final startButton = find.text('Start using Rise');
-    await tester.scrollUntilVisible(startButton, 200);
-    await tester.tap(startButton);
+    // Step 1: tap Start using Rise
+    await tester.tap(find.text('Start using Rise'));
     await tester.pumpAndSettle();
 
     expect(doneCalled, isFalse);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(CupertinoActivityIndicator), findsNothing);
     expect(find.text('Start using Rise'), findsOneWidget);
-    expect(find.byType(SnackBar), findsOneWidget);
+    // The HIG redesign replaced the Material SnackBar with an alert.
+    expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+    expect(find.textContaining('Failed to save'), findsOneWidget);
   });
 }
