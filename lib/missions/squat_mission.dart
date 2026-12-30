@@ -194,7 +194,7 @@ class _SquatMissionState extends State<SquatMission> {
                       color: AppColors.surface,
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.primary.withOpacity(_progress * 0.3),
+                          color: AppColors.primary.withValues(alpha: _progress * 0.3),
                           blurRadius: 40,
                           spreadRadius: 10,
                         ),
@@ -272,8 +272,8 @@ class _SquatMissionState extends State<SquatMission> {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      AppColors.error.withOpacity(0.2),
-                      AppColors.primary.withOpacity(0.2),
+                      AppColors.error.withValues(alpha: 0.2),
+                      AppColors.primary.withValues(alpha: 0.2),
                     ],
                   ),
                   borderRadius: BorderRadius.circular(16),
@@ -313,9 +313,9 @@ class _SquatMissionState extends State<SquatMission> {
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 decoration: BoxDecoration(
                   color: _detector.isGoingDown
-                      ? AppColors.primary.withOpacity(0.3)
+                      ? AppColors.primary.withValues(alpha: 0.3)
                       : _detector.isAtBottom
-                          ? AppColors.primary.withOpacity(0.3)
+                          ? AppColors.primary.withValues(alpha: 0.3)
                           : AppColors.surface,
                   borderRadius: BorderRadius.circular(20),
                 ),

@@ -300,7 +300,7 @@ class _PhotoMissionState extends State<PhotoMission> {
                       child: Container(
                         margin: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: AppColors.success.withOpacity(0.3),
+                          color: AppColors.success.withValues(alpha: 0.3),
                           borderRadius: BorderRadius.circular(24),
                         ),
                         child: const Center(

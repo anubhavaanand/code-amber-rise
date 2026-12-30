@@ -208,9 +208,9 @@ class _MathMissionState extends State<MathMission> {
                   boxShadow: [
                     BoxShadow(
                       color: _isCorrect
-                          ? AppColors.success.withOpacity(0.3)
+                          ? AppColors.success.withValues(alpha: 0.3)
                           : _showError
-                              ? AppColors.error.withOpacity(0.3)
+                              ? AppColors.error.withValues(alpha: 0.3)
                               : Colors.transparent,
                       blurRadius: 20,
                       spreadRadius: 5,

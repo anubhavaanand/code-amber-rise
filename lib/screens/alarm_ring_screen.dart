@@ -268,7 +268,7 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
               Text(
                 _missionType.description,
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.6),
+                  color: Colors.white.withValues(alpha: 0.6),
                   fontSize: 16,
                 ),
                 textAlign: TextAlign.center,
@@ -325,7 +325,7 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
                   child: Text(
                     'Snooze (${_snoozeDurations[_snoozeCount]} min) - ${_maxSnoozes - _snoozeCount} left',
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.5),
+                      color: Colors.white.withValues(alpha: 0.5),
                       fontSize: 14,
                     ),
                   ),

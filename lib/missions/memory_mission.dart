@@ -266,8 +266,8 @@ class _MemoryMissionState extends State<MemoryMission> {
             if (card.isFlipped || card.isMatched)
               BoxShadow(
                 color: card.isMatched
-                    ? AppColors.success.withOpacity(0.3)
-                    : AppColors.primary.withOpacity(0.3),
+                    ? AppColors.success.withValues(alpha: 0.3)
+                    : AppColors.primary.withValues(alpha: 0.3),
                 blurRadius: 12,
                 spreadRadius: 2,
               ),
