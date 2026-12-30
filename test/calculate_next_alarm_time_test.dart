@@ -120,4 +120,32 @@ void main() {
       expect(next.minute, 1);
     });
   });
+
+  group('nextOneTimeTrigger', () {
+    test('keeps a one-time alarm time that is still in the future', () {
+      final now = DateTime(2026, 1, 1, 8, 0);
+      final future = DateTime(2026, 1, 1, 9, 30);
+      expect(AlarmService.nextOneTimeTrigger(future, now: now), future);
+    });
+
+    test('rolls a past one-time alarm forward to the next day (#7)', () {
+      final now = DateTime(2026, 1, 1, 9, 0);
+      final past = DateTime(2026, 1, 1, 7, 0);
+      final next = AlarmService.nextOneTimeTrigger(past, now: now);
+      expect(next.year, 2026);
+      expect(next.month, 1);
+      expect(next.day, 2);
+      expect(next.hour, 7);
+      expect(next.minute, 0);
+    });
+
+    test('rolls a time far in the past forward until it is future', () {
+      final now = DateTime(2026, 3, 10, 12, 0);
+      final past = DateTime(2026, 1, 1, 6, 45);
+      final next = AlarmService.nextOneTimeTrigger(past, now: now);
+      expect(next.isAfter(now), isTrue);
+      expect(next.hour, 6);
+      expect(next.minute, 45);
+    });
+  });
 }

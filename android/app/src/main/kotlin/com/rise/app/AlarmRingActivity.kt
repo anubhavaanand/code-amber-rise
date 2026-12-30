@@ -1,10 +1,14 @@
 package com.rise.app
 
+import android.app.Activity
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.appcompat.app.AppCompatActivity
 
-class AlarmRingActivity : AppCompatActivity() {
+// A plain Activity, not AppCompatActivity: this is a trampoline that forwards
+// to Flutter and finishes, so it needs none of AppCompat. Using AppCompatActivity
+// would require an AppCompat-descendant theme, but AlarmTheme parents a platform
+// fullscreen theme and would crash the activity on launch.
+class AlarmRingActivity : Activity() {
     
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
