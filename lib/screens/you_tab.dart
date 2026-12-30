@@ -3,17 +3,18 @@ import 'package:isar/isar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/sleep_record.dart';
+import '../services/sleep_analytics.dart';
 import '../theme/app_theme.dart';
 import 'stats_screen.dart';
 
 /// The You tab.
 ///
-/// Answers "how am I doing over time?" - the score, the streak, and the
-/// averages, computed from the sleep records that actually exist.
+/// Answers "how am I doing over time?" - the score, the streak, the averages
+/// and the rhythm (sleep debt, chronotype, social jetlag), computed from the
+/// sleep records that actually exist.
 ///
-/// Note: alarm-side statistics (snoozes, wake delay, mission time) are not
-/// shown because nothing in the app writes them yet - see the note at the
-/// bottom of this file.
+/// Alarm-side statistics (snoozes, wake delay, mission time) live on
+/// StatsScreen, which reads AlarmStats directly.
 class YouTab extends StatefulWidget {
   const YouTab({super.key, required this.isar});
 
@@ -66,6 +67,8 @@ class _YouTabState extends State<YouTab> {
           _StreakCard(stats: stats),
           const _SectionHeader('Averages'),
           _AveragesCard(stats: stats),
+          const _SectionHeader('Rhythm'),
+          _RhythmCard(records: _records, goalHours: _goalHours),
           const SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: () => Navigator.of(context).push(
@@ -407,6 +410,147 @@ class _AveragesCard extends StatelessWidget {
 
   static String _fmt(int minutes) =>
       minutes < 60 ? '${minutes}m' : '${minutes ~/ 60}h ${minutes % 60}m';
+}
+
+class _RhythmCard extends StatelessWidget {
+  const _RhythmCard({required this.records, required this.goalHours});
+
+  final List<SleepRecord> records;
+  final double goalHours;
+
+  @override
+  Widget build(BuildContext context) {
+    if (records.isEmpty) {
+      return const _EmptyCard(
+        icon: Icons.wb_twilight_outlined,
+        title: 'No rhythm yet',
+        subtitle: 'Sleep debt, chronotype and social jetlag appear after a few '
+            'tracked nights.',
+      );
+    }
+
+    final goalMinutes = (goalHours * 60).round();
+    final debtMinutes = SleepAnalytics.sleepDebtMinutes(
+      records,
+      goalMinutes: goalMinutes,
+    );
+    final avgDeficit = SleepAnalytics.averageNightlyDeficitMinutes(
+      records,
+      goalMinutes: goalMinutes,
+    );
+    final chronotype = SleepAnalytics.chronotype(records);
+    final midpoint = SleepAnalytics.averageMidpointLabel(records);
+    final jetlag = SleepAnalytics.socialJetlagLabel(records);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _RhythmRow(
+              label: 'Sleep debt',
+              value: _debtLabel(debtMinutes),
+              detail: _deficitDetail(avgDeficit, goalHours),
+            ),
+            const Divider(height: 1),
+            _RhythmRow(
+              label: 'Chronotype',
+              value: chronotype.label,
+              detail: 'Average sleep midpoint $midpoint',
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                chronotype.advice,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.35,
+                  color: AppColors.onSurfaceVariant,
+                ),
+              ),
+            ),
+            const Divider(height: 1),
+            _RhythmRow(
+              label: 'Social jetlag',
+              value: jetlag,
+              detail: 'Gap between rest-day and work-day sleep midpoints',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Sleep debt as "1h 20m" / "45m" / "None".
+  static String _debtLabel(int minutes) {
+    if (minutes <= 0) return 'None';
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    if (h == 0) return '${m}m';
+    if (m == 0) return '${h}h';
+    return '${h}h ${m}m';
+  }
+
+  static String _deficitDetail(double avgDeficitMinutes, double goalHours) {
+    final goal = goalHours == goalHours.roundToDouble()
+        ? goalHours.round().toString()
+        : goalHours.toStringAsFixed(1);
+    final rounded = avgDeficitMinutes.round();
+    if (rounded == 0) {
+      return 'Average night matches your ${goal}h goal';
+    }
+    final amount = rounded.abs();
+    final label = amount < 60
+        ? '${amount}m'
+        : '${amount ~/ 60}h ${amount % 60}m';
+    return rounded > 0
+        ? 'Average night is $label short of your ${goal}h goal'
+        : 'Average night is $label over your ${goal}h goal';
+  }
+}
+
+class _RhythmRow extends StatelessWidget {
+  const _RhythmRow({
+    required this.label,
+    required this.value,
+    required this.detail,
+  });
+
+  final String label;
+  final String value;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(label, style: const TextStyle(fontSize: 13.5)),
+              const Spacer(),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.teal,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            detail,
+            style: TextStyle(fontSize: 11.5, color: AppColors.onSurfaceFaint),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Stat extends StatelessWidget {
