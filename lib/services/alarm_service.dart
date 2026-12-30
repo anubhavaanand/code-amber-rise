@@ -138,9 +138,16 @@ class AlarmService {
   /// Delete an alarm completely
   static Future<void> deleteAlarm(Alarm alarm) async {
     await cancelAlarm(alarm.id);
-    
+
     await _isar!.writeTxn(() async {
       await _isar!.alarms.delete(alarm.id);
+      // Remove this alarm's stats in the same transaction so the stats screens
+      // do not keep counting a deleted alarm in totals, streaks and averages
+      // (#162).
+      await _isar!.alarmStats
+          .filter()
+          .alarmIdEqualTo(alarm.id)
+          .deleteAll();
     });
   }
   
