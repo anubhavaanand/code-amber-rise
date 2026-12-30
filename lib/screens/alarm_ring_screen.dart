@@ -11,7 +11,6 @@ import '../missions/walking_mission.dart';
 import '../missions/squat_mission.dart';
 import '../services/alarm_service.dart';
 import '../theme/app_theme.dart';
-import '../services/notification_service.dart';
 
 class AlarmRingScreen extends StatefulWidget {
   final Map<String, dynamic>? initialData;
@@ -352,11 +351,19 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
       missionType: _missionType.name,
       notes: 'snoozed',
     );
-    // Schedule snooze alarm
+    // Schedule the snooze ring through AlarmManager so it survives the app
+    // being backgrounded or killed before it fires.
     final snoozeTime = DateTime.now().add(Duration(minutes: snoozeDuration));
+    final alarm = await AlarmService.getAlarm(_alarmId);
+    await AlarmService.scheduleSnooze(
+      alarmId: _alarmId,
+      triggerTime: snoozeTime,
+      missionType: _missionType.name,
+      difficulty: _difficulty,
+      gentleEnabled: alarm?.gentleWakeEnabled ?? false,
+      gentleDurationMs: (alarm?.gentleWakeDurationSeconds ?? 0) * 1000,
+    );
     
-    // We'll reschedule via the alarm service
-    // For now, just show message and go back
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -364,12 +371,7 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
           backgroundColor: const Color(0xFFFF9800),
         ),
       );
-      
-      // Return to home - alarm will ring again via notification
       Navigator.of(context).popUntil((route) => route.isFirst);
     }
-    
-    // Schedule a notification for snooze
-    await NotificationService.scheduleSnooze(_alarmId, snoozeTime, _missionType.name, _difficulty);
   }
 }
