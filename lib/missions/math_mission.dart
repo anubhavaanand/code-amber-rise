@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../theme/app_theme.dart';
+import 'mission_utils.dart';
 
 class MathMission extends StatefulWidget {
   final int difficulty; // 1-5
@@ -25,12 +26,16 @@ class _MathMissionState extends State<MathMission> {
   late String _operation;
   int _problemsSolved = 0;
   int _problemsRequired = 1;
+  int _difficulty = 1;
   bool _isCorrect = false;
   bool _showError = false;
+  bool _isCompleting = false;
+  bool _completed = false;
   
   @override
   void initState() {
     super.initState();
+    _difficulty = clampMissionDifficulty(widget.difficulty);
     _problemsRequired = _calculateProblemsRequired();
     _generateProblem();
     
@@ -49,13 +54,13 @@ class _MathMissionState extends State<MathMission> {
   
   int _calculateProblemsRequired() {
     // Difficulty 1: 1 problem, Difficulty 5: 3 problems
-    return (widget.difficulty / 2).ceil();
+    return (_difficulty / 2).ceil();
   }
   
   void _generateProblem() {
     final random = Random();
     
-    switch (widget.difficulty) {
+    switch (_difficulty) {
       case 1: // Easy: Single-digit addition
         _num1 = random.nextInt(9) + 1;
         _num2 = random.nextInt(9) + 1;
@@ -101,37 +106,54 @@ class _MathMissionState extends State<MathMission> {
         break;
         
       default:
-        _generateProblem();
+        // Defensive fallback (difficulty is clamped above): never recurse.
+        _num1 = random.nextInt(9) + 1;
+        _num2 = random.nextInt(9) + 1;
+        _correctAnswer = _num1 + _num2;
+        _operation = '$_num1 + $_num2';
+        break;
     }
+  }
+
+  void _completeMission() {
+    if (_completed || !mounted) return;
+    _completed = true;
+    widget.onComplete();
   }
   
   void _checkAnswer() {
+    if (_isCompleting || _completed) return;
     final userAnswer = int.tryParse(_answerController.text);
-    
+
     if (userAnswer == null) {
       setState(() => _showError = true);
       Future.delayed(const Duration(milliseconds: 300), () {
-        setState(() => _showError = false);
+        if (mounted) setState(() => _showError = false);
       });
       return;
     }
-    
+
     if (userAnswer == _correctAnswer) {
       setState(() {
         _isCorrect = true;
         _problemsSolved++;
       });
-      
+
       if (_problemsSolved >= _problemsRequired) {
-        // Mission complete!
+        // Mission complete! Guard so repeated taps only schedule once, and
+        // never touch the tree or callback after dispose.
+        _isCompleting = true;
         Future.delayed(const Duration(milliseconds: 500), () {
-          widget.onComplete();
+          _completeMission();
         });
       } else {
         // Next problem
+        _isCompleting = true;
         Future.delayed(const Duration(milliseconds: 500), () {
+          if (!mounted) return;
           setState(() {
             _isCorrect = false;
+            _isCompleting = false;
             _answerController.clear();
             _generateProblem();
           });
@@ -141,9 +163,9 @@ class _MathMissionState extends State<MathMission> {
       // Wrong answer - shake and show error
       setState(() => _showError = true);
       _answerController.clear();
-      
+
       Future.delayed(const Duration(milliseconds: 300), () {
-        setState(() => _showError = false);
+        if (mounted) setState(() => _showError = false);
       });
     }
   }
@@ -162,7 +184,7 @@ class _MathMissionState extends State<MathMission> {
               Text(
                 'Problem $_problemsSolved / $_problemsRequired',
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.6),
+                  color: AppColors.onSurfaceVariant,
                   fontSize: 16,
                   fontWeight: FontWeight.w500,
                 ),
@@ -198,7 +220,7 @@ class _MathMissionState extends State<MathMission> {
                 child: Text(
                   _operation,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: AppColors.onSurface,
                     fontSize: 48,
                     fontWeight: FontWeight.bold,
                   ),
@@ -217,14 +239,14 @@ class _MathMissionState extends State<MathMission> {
                 keyboardType: TextInputType.number,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: AppColors.onSurface,
                   fontSize: 32,
                   fontWeight: FontWeight.bold,
                 ),
                 decoration: InputDecoration(
                   hintText: 'Your answer',
                   hintStyle: TextStyle(
-                    color: Colors.white.withOpacity(0.3),
+                    color: AppColors.onSurfaceFaint,
                   ),
                   filled: true,
                   fillColor: AppColors.surface,
@@ -246,7 +268,7 @@ class _MathMissionState extends State<MathMission> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: _checkAnswer,
+                  onPressed: _isCompleting ? null : _checkAnswer,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: AppColors.background,

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import '../theme/app_theme.dart';
+import 'mission_utils.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 class WalkingMission extends StatefulWidget {
@@ -23,9 +24,9 @@ class _WalkingMissionState extends State<WalkingMission> {
   int _stepCount = 0;
   late int _targetSteps;
   StreamSubscription? _accelerometerSubscription;
+  bool _completed = false;
   
   // Step detection variables
-  double _lastMagnitude = 0;
   bool _isStepUp = false;
   DateTime _lastStepTime = DateTime.now();
   
@@ -38,7 +39,7 @@ class _WalkingMissionState extends State<WalkingMission> {
     super.initState();
     
     // Calculate target steps based on difficulty (10-50 steps)
-    _targetSteps = 10 + (widget.difficulty - 1) * 10;
+    _targetSteps = 10 + (clampMissionDifficulty(widget.difficulty) - 1) * 10;
     
     _startListening();
   }
@@ -51,40 +52,40 @@ class _WalkingMissionState extends State<WalkingMission> {
   
   void _startListening() {
     _accelerometerSubscription = accelerometerEvents.listen((AccelerometerEvent event) {
+      if (_completed) return;
+
       // Calculate magnitude of acceleration
       final double magnitude = sqrt(
         event.x * event.x + event.y * event.y + event.z * event.z
       );
-      
+
       final now = DateTime.now();
       final timeSinceLastStep = now.difference(_lastStepTime).inMilliseconds;
-      
+
       // Step detection using peak detection algorithm
-      if (!_isStepUp && magnitude > _stepThreshold && 
+      if (!_isStepUp && magnitude > _stepThreshold &&
           timeSinceLastStep > _minStepIntervalMs) {
         _isStepUp = true;
         _lastStepTime = now;
-        
-        if (mounted) {
-          setState(() {
-            _stepCount++;
-          });
-          
-          // Check if mission complete
-          if (_stepCount >= _targetSteps) {
-            _accelerometerSubscription?.cancel();
-            widget.onComplete();
-          }
+
+        if (!mounted) return;
+        setState(() {
+          _stepCount++;
+        });
+
+        // Check if mission complete
+        if (_stepCount >= _targetSteps) {
+          _completed = true;
+          _accelerometerSubscription?.cancel();
+          widget.onComplete();
         }
       } else if (_isStepUp && magnitude < _stepThreshold - 2) {
         _isStepUp = false;
       }
-      
-      _lastMagnitude = magnitude;
     });
   }
-  
-  double get _progress => _stepCount / _targetSteps;
+
+  double get _progress => missionProgress(_stepCount, _targetSteps);
 
   @override
   Widget build(BuildContext context) {
@@ -100,7 +101,7 @@ class _WalkingMissionState extends State<WalkingMission> {
               const Text(
                 '🚶 Start Walking!',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: AppColors.onSurface,
                   fontSize: 32,
                   fontWeight: FontWeight.bold,
                 ),
@@ -114,7 +115,7 @@ class _WalkingMissionState extends State<WalkingMission> {
               Text(
                 'Walk around to wake yourself up',
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.6),
+                  color: AppColors.onSurfaceVariant,
                   fontSize: 16,
                 ),
                 textAlign: TextAlign.center,
@@ -150,7 +151,7 @@ class _WalkingMissionState extends State<WalkingMission> {
                     child: CircularProgressIndicator(
                       value: _progress,
                       strokeWidth: 12,
-                      backgroundColor: Colors.white.withOpacity(0.1),
+                      backgroundColor: AppColors.onSurfaceGhost,
                       valueColor: AlwaysStoppedAnimation<Color>(
                         Color.lerp(
                           AppColors.primary,
@@ -174,7 +175,7 @@ class _WalkingMissionState extends State<WalkingMission> {
                       Text(
                         '$_stepCount',
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: AppColors.onSurface,
                           fontSize: 72,
                           fontWeight: FontWeight.bold,
                         ),
@@ -182,7 +183,7 @@ class _WalkingMissionState extends State<WalkingMission> {
                       Text(
                         'of $_targetSteps steps',
                         style: TextStyle(
-                          color: Colors.white.withOpacity(0.6),
+                          color: AppColors.onSurfaceVariant,
                           fontSize: 18,
                           fontWeight: FontWeight.w500,
                         ),
@@ -213,7 +214,7 @@ class _WalkingMissionState extends State<WalkingMission> {
                     Icon(
                       Icons.directions_walk,
                       size: 40,
-                      color: Colors.white.withOpacity(0.8),
+                      color: AppColors.onSurfaceVariant,
                     )
                         .animate(onPlay: (controller) => controller.repeat())
                         .moveY(begin: 0, end: -5, duration: 500.ms)
@@ -223,7 +224,7 @@ class _WalkingMissionState extends State<WalkingMission> {
                     Icon(
                       Icons.directions_walk,
                       size: 40,
-                      color: Colors.white.withOpacity(0.6),
+                      color: AppColors.onSurfaceVariant,
                     )
                         .animate(onPlay: (controller) => controller.repeat(), delay: 250.ms)
                         .moveY(begin: 0, end: -5, duration: 500.ms)
@@ -233,7 +234,7 @@ class _WalkingMissionState extends State<WalkingMission> {
                     Icon(
                       Icons.directions_walk,
                       size: 40,
-                      color: Colors.white.withOpacity(0.4),
+                      color: AppColors.onSurfaceFaint,
                     )
                         .animate(onPlay: (controller) => controller.repeat(), delay: 500.ms)
                         .moveY(begin: 0, end: -5, duration: 500.ms)
@@ -251,7 +252,7 @@ class _WalkingMissionState extends State<WalkingMission> {
                 child: LinearProgressIndicator(
                   value: _progress,
                   minHeight: 8,
-                  backgroundColor: Colors.white.withOpacity(0.1),
+                  backgroundColor: AppColors.onSurfaceGhost,
                   valueColor: AlwaysStoppedAnimation<Color>(
                     Color.lerp(
                       AppColors.primary,

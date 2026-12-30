@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import '../theme/app_theme.dart';
+import 'mission_utils.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 class ShakeMission extends StatefulWidget {
@@ -25,6 +26,7 @@ class _ShakeMissionState extends State<ShakeMission> with SingleTickerProviderSt
   double _lastAcceleration = 0;
   StreamSubscription? _accelerometerSubscription;
   late AnimationController _pulseController;
+  bool _completed = false;
   
   static const double _shakeThreshold = 15.0; // Acceleration threshold for shake detection
   
@@ -33,7 +35,7 @@ class _ShakeMissionState extends State<ShakeMission> with SingleTickerProviderSt
     super.initState();
     
     // Calculate target shakes based on difficulty (20-100 shakes)
-    _targetShakes = 20 + (widget.difficulty - 1) * 20;
+    _targetShakes = 20 + (clampMissionDifficulty(widget.difficulty) - 1) * 20;
     
     // Set up pulse animation
     _pulseController = AnimationController(
@@ -54,31 +56,33 @@ class _ShakeMissionState extends State<ShakeMission> with SingleTickerProviderSt
   
   void _startListening() {
     _accelerometerSubscription = accelerometerEvents.listen((AccelerometerEvent event) {
+      if (_completed) return;
+
       // Calculate magnitude: sqrt(x² + y² + z²)
       final double acceleration = sqrt(
         event.x * event.x + event.y * event.y + event.z * event.z
       );
-      
+
       // Detect significant change from baseline (gravity = 9.8 m/s²)
       if ((acceleration - _lastAcceleration).abs() > _shakeThreshold) {
-        if (mounted) {
-          setState(() {
-            _shakeCount++;
-          });
-          
-          // Check if mission complete
-          if (_shakeCount >= _targetShakes) {
-            _accelerometerSubscription?.cancel();
-            widget.onComplete();
-          }
+        if (!mounted) return;
+        setState(() {
+          _shakeCount++;
+        });
+
+        // Check if mission complete
+        if (_shakeCount >= _targetShakes) {
+          _completed = true;
+          _accelerometerSubscription?.cancel();
+          widget.onComplete();
         }
       }
-      
+
       _lastAcceleration = acceleration;
     });
   }
-  
-  double get _progress => _shakeCount / _targetShakes;
+
+  double get _progress => missionProgress(_shakeCount, _targetShakes);
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +98,7 @@ class _ShakeMissionState extends State<ShakeMission> with SingleTickerProviderSt
               const Text(
                 'SHAKE YOUR PHONE!',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: AppColors.onSurface,
                   fontSize: 32,
                   fontWeight: FontWeight.bold,
                 ),
@@ -133,7 +137,7 @@ class _ShakeMissionState extends State<ShakeMission> with SingleTickerProviderSt
                     child: CircularProgressIndicator(
                       value: _progress,
                       strokeWidth: 12,
-                      backgroundColor: Colors.white.withOpacity(0.1),
+                      backgroundColor: AppColors.onSurfaceGhost,
                       valueColor: AlwaysStoppedAnimation<Color>(
                         Color.lerp(
                           AppColors.primary,
@@ -151,7 +155,7 @@ class _ShakeMissionState extends State<ShakeMission> with SingleTickerProviderSt
                       Text(
                         '$_shakeCount',
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: AppColors.onSurface,
                           fontSize: 72,
                           fontWeight: FontWeight.bold,
                         ),
@@ -159,7 +163,7 @@ class _ShakeMissionState extends State<ShakeMission> with SingleTickerProviderSt
                       Text(
                         'of $_targetShakes',
                         style: TextStyle(
-                          color: Colors.white.withOpacity(0.6),
+                          color: AppColors.onSurfaceVariant,
                           fontSize: 20,
                           fontWeight: FontWeight.w500,
                         ),
@@ -194,7 +198,7 @@ class _ShakeMissionState extends State<ShakeMission> with SingleTickerProviderSt
                 child: const Icon(
                   Icons.phone_android,
                   size: 80,
-                  color: Colors.white,
+                  color: AppColors.onSurface,
                 ),
               )
                   .animate(onPlay: (controller) => controller.repeat())
@@ -208,7 +212,7 @@ class _ShakeMissionState extends State<ShakeMission> with SingleTickerProviderSt
                 child: LinearProgressIndicator(
                   value: _progress,
                   minHeight: 8,
-                  backgroundColor: Colors.white.withOpacity(0.1),
+                  backgroundColor: AppColors.onSurfaceGhost,
                   valueColor: AlwaysStoppedAnimation<Color>(
                     Color.lerp(
                       AppColors.primary,
