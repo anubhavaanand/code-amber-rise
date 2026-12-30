@@ -165,7 +165,7 @@ class _SleepHistoryScreenState extends State<SleepHistoryScreen> {
 
       weekData.add(_DayQuality(
         day: _dayName(day),
-        quality: dayRecords.isNotEmpty ? dayRecords.first.sleepQuality : 0,
+        quality: dayQuality(dayRecords),
       ));
     }
 
@@ -241,6 +241,20 @@ class _DayQuality {
 
   final String day;
   final int quality;
+}
+
+/// The sleep quality to chart for one calendar day.
+///
+/// A day can hold several records — a nap plus the main night, or a split
+/// session — and the weekly chart used to read `dayRecords.first`, i.e.
+/// whichever record Isar happened to return first. That could chart a nap's
+/// quality instead of the night's. The main night is the longest session, so
+/// pick that one (#191).
+int dayQuality(List<SleepRecord> dayRecords) {
+  if (dayRecords.isEmpty) return 0;
+  return dayRecords
+      .reduce((a, b) => b.totalSleepMinutes > a.totalSleepMinutes ? b : a)
+      .sleepQuality;
 }
 
 class _StatCard extends StatelessWidget {
