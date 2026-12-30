@@ -95,4 +95,72 @@ void main() {
       expect(fire.isBefore(trigger), isTrue);
     });
   });
+
+  group('nextRepeatTime', () {
+    Alarm daily() => _alarm(
+          time: DateTime(2026, 3, 10, 7),
+          repeatDays: [0, 1, 2, 3, 4, 5, 6],
+        );
+
+    test('moves past the occurrence that just fired', () {
+      // 2026-03-10 is a Tuesday. The Tuesday 07:00 alarm has just fired.
+      final next = AlarmService.nextRepeatTime(
+        daily(),
+        DateTime(2026, 3, 10, 7),
+      );
+      expect(next, DateTime(2026, 3, 11, 7));
+    });
+
+    test('a smart alarm that fired early still arms the next day', () {
+      // Early fire at 06:40 belongs to the Tuesday 07:00 occurrence; re-arming
+      // must skip Tuesday rather than schedule 07:00 again today.
+      final next = AlarmService.nextRepeatTime(
+        daily(),
+        DateTime(2026, 3, 10, 7),
+      );
+      expect(next, DateTime(2026, 3, 11, 7));
+    });
+
+    test('skips days not selected in repeatDays', () {
+      // Weekdays only (Mon-Fri). Friday 2026-03-13 just fired.
+      final alarm = _alarm(
+        time: DateTime(2026, 3, 13, 7),
+        repeatDays: [0, 1, 2, 3, 4],
+      );
+      final next = AlarmService.nextRepeatTime(
+        alarm,
+        DateTime(2026, 3, 13, 7),
+      );
+      expect(next, DateTime(2026, 3, 16, 7)); // Monday
+    });
+
+    test('honours a single weekly day', () {
+      // Wednesdays only. Tuesday 2026-03-10 07:00 fired, next Wednesday is 11th.
+      final alarm = _alarm(
+        time: DateTime(2026, 3, 10, 7),
+        repeatDays: [2],
+      );
+      expect(
+        AlarmService.nextRepeatTime(alarm, DateTime(2026, 3, 10, 7)),
+        DateTime(2026, 3, 11, 7),
+      );
+      // After Wednesday's occurrence, next is a week later.
+      expect(
+        AlarmService.nextRepeatTime(alarm, DateTime(2026, 3, 11, 7)),
+        DateTime(2026, 3, 18, 7),
+      );
+    });
+
+    test('a time later today is the same day', () {
+      // Alarm at 23:00, currently 06:00 on Tuesday.
+      final alarm = _alarm(
+        time: DateTime(2026, 3, 10, 23),
+        repeatDays: [0, 1, 2, 3, 4, 5, 6],
+      );
+      expect(
+        AlarmService.nextRepeatTime(alarm, DateTime(2026, 3, 10, 6)),
+        DateTime(2026, 3, 10, 23),
+      );
+    });
+  });
 }

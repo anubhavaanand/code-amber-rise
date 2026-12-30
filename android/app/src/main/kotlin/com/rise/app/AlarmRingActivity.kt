@@ -21,6 +21,7 @@ class AlarmRingActivity : AppCompatActivity() {
         val alarmId = intent.getIntExtra(AlarmReceiver.EXTRA_ALARM_ID, -1)
         val missionType = intent.getStringExtra(AlarmReceiver.EXTRA_MISSION_TYPE) ?: "math"
         val difficulty = intent.getIntExtra(AlarmReceiver.EXTRA_DIFFICULTY, 3)
+        val scheduledTime = intent.getLongExtra(AlarmReceiver.EXTRA_ALARM_TIME, 0L)
         
         // Launch Flutter app with alarm details
         val flutterIntent = packageManager.getLaunchIntentForPackage(packageName)
@@ -30,6 +31,7 @@ class AlarmRingActivity : AppCompatActivity() {
             putExtra("alarmId", alarmId)
             putExtra("missionType", missionType)
             putExtra("difficulty", difficulty)
+            putExtra("scheduledTime", scheduledTime)
         }
         
         startActivity(flutterIntent)

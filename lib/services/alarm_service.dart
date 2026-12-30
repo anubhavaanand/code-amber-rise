@@ -15,8 +15,13 @@ class AlarmService {
     _channel.setMethodCallHandler(_handleMethodCall);
   }
   
-  /// Schedule an alarm using native Android AlarmManager
-  static Future<void> scheduleAlarm(Alarm alarm) async {
+  /// Schedule an alarm using native Android AlarmManager.
+  ///
+  /// [after] selects the reference instant for repeating alarms. It defaults
+  /// to now; passing the occurrence that just fired lets the next occurrence
+  /// skip the one that already rang (important when a smart alarm fires early,
+  /// before the nominal time).
+  static Future<void> scheduleAlarm(Alarm alarm, {DateTime? after}) async {
     if (_isar == null) throw Exception('AlarmService not initialized');
     
     try {
@@ -31,7 +36,9 @@ class AlarmService {
       // itself in the past and fires immediately (e.g. after a reboot).
       final triggerTime = alarm.repeatDays.isEmpty
           ? alarm.time
-          : calculateNextAlarmTime(alarm);
+          : after == null
+              ? calculateNextAlarmTime(alarm)
+              : nextRepeatTime(alarm, after);
 
       await _channel.invokeMethod('scheduleAlarm', {
         'alarmId': alarm.id,
@@ -86,6 +93,52 @@ class AlarmService {
     });
   }
   
+  /// Re-arm an alarm after it has been dismissed.
+  ///
+  /// The native schedule is one-shot: AlarmManager delivers the trigger once
+  /// and forgets it. A repeating alarm therefore has to be scheduled for its
+  /// next occurrence here, or it rings once and never again. A one-time alarm
+  /// is switched off and cancelled so a later boot/reschedule cannot re-arm a
+  /// timestamp that is already in the past.
+  ///
+  /// [firedAt] is the occurrence that just rang; defaults to now.
+  static Future<void> rearmAfterDismiss(int alarmId, {DateTime? firedAt}) async {
+    if (_isar == null) return;
+    try {
+      final alarm = await _isar!.alarms.get(alarmId);
+      if (alarm == null) return;
+
+      if (alarm.repeatDays.isEmpty) {
+        // The occurrence already fired; just retire it so a boot reschedule
+        // cannot re-arm a timestamp in the past. Do not call cancelAlarm here:
+        // that would also cancel the wake-up check just scheduled for it.
+        alarm.isEnabled = false;
+        await _isar!.writeTxn(() async {
+          await _isar!.alarms.put(alarm);
+        });
+      } else {
+        await scheduleAlarm(alarm, after: firedAt ?? DateTime.now());
+      }
+    } catch (e) {
+      logError('❌ Error rearming alarm $alarmId: $e');
+    }
+  }
+
+  /// Re-arm a repeating alarm after a snooze.
+  ///
+  /// A one-time alarm stays enabled until it is actually dismissed, so it is
+  /// left alone here.
+  static Future<void> rearmAfterSnooze(int alarmId, {DateTime? firedAt}) async {
+    if (_isar == null) return;
+    try {
+      final alarm = await _isar!.alarms.get(alarmId);
+      if (alarm == null || alarm.repeatDays.isEmpty) return;
+      await scheduleAlarm(alarm, after: firedAt ?? DateTime.now());
+    } catch (e) {
+      logError('❌ Error rearming alarm $alarmId after snooze: $e');
+    }
+  }
+
   /// Reschedule all active alarms (called after boot)
   static Future<void> rescheduleAllAlarms() async {
     if (_isar == null) return;
@@ -247,6 +300,33 @@ class AlarmService {
   /// date and keep the time.
   static DateTime nextCalendarDay(DateTime time) =>
       DateTime(time.year, time.month, time.day + 1, time.hour, time.minute);
+
+  /// The next repeat occurrence strictly after [after].
+  ///
+  /// This is what re-arming needs: if a repeating alarm fires at its nominal
+  /// 07:00, the next occurrence is tomorrow, not today 07:00 again.
+  static DateTime nextRepeatTime(Alarm alarm, DateTime after) {
+    var candidate = DateTime(
+      after.year,
+      after.month,
+      after.day,
+      alarm.time.hour,
+      alarm.time.minute,
+    );
+    if (!candidate.isAfter(after)) {
+      candidate = nextCalendarDay(candidate);
+    }
+    if (alarm.repeatDays.isEmpty) return candidate;
+
+    for (int i = 0; i < 7; i++) {
+      final weekday = candidate.weekday - 1; // Convert to 0-6 (Mon-Sun)
+      if (alarm.repeatDays.contains(weekday)) {
+        return candidate;
+      }
+      candidate = nextCalendarDay(candidate);
+    }
+    return candidate;
+  }
 
   /// Calculate next alarm time (considering repeat days)
   static DateTime calculateNextAlarmTime(Alarm alarm) {

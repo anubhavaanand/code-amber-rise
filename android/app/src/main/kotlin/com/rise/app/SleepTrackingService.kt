@@ -87,7 +87,13 @@ class SleepTrackingService : Service(), SensorEventListener {
     private var difficulty = 3
 
     private var fired = false
-    private var lastSampleAt = 0L
+
+    // The detector expects one point per 10 s. Raw accelerometer events arrive
+    // far faster than that, so samples are averaged into one point per window.
+    private var sampleSum = 0.0
+    private var sampleCount = 0
+    private var pointWindowStartAt = 0L
+    private var lightSinceAt = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -116,6 +122,10 @@ class SleepTrackingService : Service(), SensorEventListener {
         startForeground(NOTIFICATION_ID, createNotification())
         isRunning = true
         fired = false
+        sampleSum = 0.0
+        sampleCount = 0
+        pointWindowStartAt = System.currentTimeMillis()
+        lightSinceAt = 0L
         detector = SleepPhaseDetector()
 
         val accelerometer = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -137,21 +147,49 @@ class SleepTrackingService : Service(), SensorEventListener {
     override fun onSensorChanged(event: SensorEvent) {
         if (fired || event.sensor.type != Sensor.TYPE_ACCELEROMETER) return
 
+        val now = System.currentTimeMillis()
+        if (triggerTime > 0L && now >= triggerTime) {
+            // The nominal alarm is due; AlarmReceiver takes over from here.
+            teardown()
+            stopSelf()
+            return
+        }
+
         val x = event.values[0]
         val y = event.values[1]
         val z = event.values[2]
         val magnitude = sqrt((x * x + y * y + z * z).toDouble())
-        lastSampleAt = System.currentTimeMillis()
 
-        val phase = detector?.addSample(magnitude) ?: return
-        if (phase != SleepPhaseDetector.Phase.LIGHT_SLEEP) return
+        sampleSum += magnitude
+        sampleCount++
 
-        val now = System.currentTimeMillis()
-        if (now < earliestFireTime) return
-        // Require a moment of sustained light sleep before committing.
-        if (now - lastSampleAt > SleepPhaseDetector.POINT_INTERVAL_MS * 2) return
+        // Feed the detector one averaged point per 10 second window.
+        if (now - pointWindowStartAt < SleepPhaseDetector.POINT_INTERVAL_MS) return
+        val averaged = if (sampleCount > 0) sampleSum / sampleCount else magnitude
+        sampleSum = 0.0
+        sampleCount = 0
+        pointWindowStartAt = now
 
-        fireEarly()
+        val phase = detector?.addSample(averaged) ?: return
+
+        if (now < earliestFireTime) {
+            lightSinceAt = 0L
+            return
+        }
+
+        // Require sustained light sleep: two consecutive light points inside
+        // the wake-up window, not a single movement spike.
+        if (phase == SleepPhaseDetector.Phase.LIGHT_SLEEP) {
+            if (lightSinceAt == 0L) {
+                lightSinceAt = now
+                return
+            }
+            if (now - lightSinceAt >= SleepPhaseDetector.POINT_INTERVAL_MS) {
+                fireEarly()
+            }
+        } else {
+            lightSinceAt = 0L
+        }
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -201,6 +239,9 @@ class SleepTrackingService : Service(), SensorEventListener {
         sensorManager?.unregisterListener(this)
         detector?.reset()
         detector = null
+        sampleSum = 0.0
+        sampleCount = 0
+        lightSinceAt = 0L
         isRunning = false
     }
 

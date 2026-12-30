@@ -40,6 +40,10 @@ class AlarmReceiver : BroadcastReceiver() {
         }
         
         Log.d(TAG, "Processing alarm #$alarmId at $alarmTime")
+
+        // The nominal alarm is now ringing, so the smart-alarm sensor service
+        // must stop or it could fire the same alarm a second time.
+        SleepTrackingService.stop(context)
         
         // Start the foreground service to handle alarm
         val serviceIntent = Intent(context, AlarmService::class.java).apply {
@@ -63,6 +67,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
                     Intent.FLAG_ACTIVITY_NO_HISTORY
             putExtra(EXTRA_ALARM_ID, alarmId)
+            putExtra(EXTRA_ALARM_TIME, alarmTime)
             putExtra(EXTRA_MISSION_TYPE, missionType)
             putExtra(EXTRA_DIFFICULTY, difficulty)
         }
