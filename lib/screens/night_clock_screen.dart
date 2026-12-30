@@ -206,7 +206,7 @@ class _Clock extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Text(
-          bedTime == null ? 'Not tracking' : _elapsed(bedTime!),
+          bedTime == null ? 'Not tracking' : nightClockInBedLabel(bedTime!),
           style: TextStyle(
             fontSize: 14,
             letterSpacing: 0.3,
@@ -217,12 +217,19 @@ class _Clock extends StatelessWidget {
     );
   }
 
-  static String _elapsed(DateTime from) {
-    final d = DateTime.now().difference(from);
-    final h = d.inHours;
-    final m = d.inMinutes % 60;
-    return h > 0 ? '$h h $m m asleep' : '$m m asleep';
-  }
+}
+
+/// Formats the time elapsed since [from] as the night clock's in-bed label.
+///
+/// The night clock shows how long the user has been *in bed*, not how long
+/// they have been asleep: time in bed includes the time spent awake winding
+/// down, so labelling it "asleep" overstates it (#128). [now] is injectable so
+/// the wording can be regression-tested without waiting on the wall clock.
+String nightClockInBedLabel(DateTime from, {DateTime? now}) {
+  final d = (now ?? DateTime.now()).difference(from);
+  final h = d.inHours;
+  final m = d.inMinutes % 60;
+  return h > 0 ? '$h h $m m in bed' : '$m m in bed';
 }
 
 class _LiveGraph extends StatelessWidget {
