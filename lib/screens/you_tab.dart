@@ -3,8 +3,11 @@ import 'package:isar/isar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/sleep_record.dart';
+import '../services/log.dart';
 import '../services/sleep_analytics.dart';
 import '../theme/app_theme.dart';
+import '../widgets/rise_button.dart';
+import '../widgets/rise_ui.dart';
 import 'stats_screen.dart';
 
 /// The You tab.
@@ -28,6 +31,7 @@ class _YouTabState extends State<YouTab> {
   List<SleepRecord> _records = [];
   double _goalHours = 8.0;
   bool _loading = true;
+  bool _loadError = false;
 
   @override
   void initState() {
@@ -36,23 +40,57 @@ class _YouTabState extends State<YouTab> {
   }
 
   Future<void> _load() async {
-    final records = await widget.isar.sleepRecords
-        .where()
-        .sortByBedTimeDesc()
-        .findAll();
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    setState(() {
-      _records = records;
-      _goalHours = prefs.getDouble('sleep_goal_hours') ?? 8.0;
-      _loading = false;
-    });
+    try {
+      final records = await widget.isar.sleepRecords
+          .where()
+          .sortByBedTimeDesc()
+          .findAll();
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      setState(() {
+        _records = records;
+        _goalHours = prefs.getDouble('sleep_goal_hours') ?? 8.0;
+        _loadError = false;
+        _loading = false;
+      });
+    } catch (e, st) {
+      // A SharedPreferences or Isar failure must not leave the tab spinning
+      // forever (#190); show a retry state instead.
+      logError('❌ Error loading You tab: $e\n$st');
+      if (!mounted) return;
+      setState(() {
+        _loadError = true;
+        _loading = false;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_loadError) {
+      return Center(
+        child: RiseEmptyState(
+          icon: Icons.error_outline,
+          title: 'Could not load your stats',
+          subtitle:
+              'Something went wrong while reading your data. Tap Retry to try again.',
+          action: RiseButton.primary(
+            label: 'Retry',
+            icon: Icons.refresh,
+            onPressed: () {
+              setState(() {
+                _loadError = false;
+                _loading = true;
+              });
+              _load();
+            },
+          ),
+        ),
+      );
     }
 
     final stats = _Stats.from(_records, _goalHours);
