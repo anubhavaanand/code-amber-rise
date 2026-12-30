@@ -316,14 +316,14 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
                     expanded: _showAdvanced,
                     onTap: () => setState(() => _showAdvanced = !_showAdvanced),
                   ),
-                  // Small tier: 200ms, per docs/reference-interactions.md.
+                  // Small tier: 200ms, per the design brief's motion scale.
                   AnimatedCrossFade(
                     firstChild: const SizedBox(width: double.infinity),
                     secondChild: _buildAdvanced(theme),
                     crossFadeState: _showAdvanced
                         ? CrossFadeState.showSecond
                         : CrossFadeState.showFirst,
-                    duration: const Duration(milliseconds: 200),
+                    duration: AppMotion.adapt(context, AppMotion.small),
                   ),
                 ],
               ),
@@ -693,7 +693,7 @@ class _AdvancedToggle extends StatelessWidget {
             const Spacer(),
             AnimatedRotation(
               turns: expanded ? 0.5 : 0,
-              duration: const Duration(milliseconds: 200),
+              duration: AppMotion.adapt(context, AppMotion.small),
               child: Icon(
                 Icons.keyboard_arrow_down,
                 color: AppColors.onSurfaceVariant,

@@ -126,8 +126,13 @@ Five tiers. Never invent a duration outside these.
 | **Micro** | 60–100 ms | Press feedback, ripple, switch |
 | **Small** | 100–300 ms | Show/hide, dialogs, expand/collapse |
 | **Medium** | 200–600 ms | Move, rotate, page content |
-| **Large** | 300 ms + 50/66 ms stagger | Route transitions |
+| **Large** | 400 ms + 50 ms stagger | Route transitions |
 | **Ambient** | 600–3000 ms | Decorative loops, empty states |
+
+The tokens live in `AppMotion` (`lib/theme/app_theme.dart`):
+`micro = 100 ms`, `small = 200 ms`, `medium = 350 ms`, `large = 400 ms`,
+`stagger = 50 ms`. Use `AppMotion.adapt(context, duration)` so the OS
+"reduce motion" setting collapses any animation to instant.
 
 Rules:
 - Press feedback is a **100 ms scale to 0.97**, not only a ripple.
@@ -136,7 +141,12 @@ Rules:
 - Respect the OS "reduce motion" setting — if set, drop to instant.
 
 Apple's own durations for comparison: `.fast` ≈ 250 ms, `.regular` ≈ 350 ms, `.slow` ≈ 400 ms. Our
-small/medium tiers sit inside that band on purpose.
+medium tier is HIG `.regular` (350 ms) and our large tier is HIG `.slow` (400 ms). Route pushes use
+the Apple-style horizontal `CupertinoPageTransitionsBuilder` on Android too.
+
+Touch and layout tokens live in `AppSizes`: `minTouchTarget = 48 dp` (exceeds Apple's 44 pt
+minimum and matches Android's 48 dp), `actionSpacing = 56 dp`, `body = 15 dp`, `bodyLarge = 17 dp`.
+The theme enforces the 48 dp minimum on filled, outlined, text and icon buttons.
 
 ---
 
@@ -238,4 +248,4 @@ user's own settings win.
 | What are the exact tokens? | `lib/theme/app_theme.dart` — the code wins over this document |
 | Why is it like this? | `docs/design/00-foundations.md` |
 | What are the personas? | `docs/product-design.md` |
-| Does it build? | `flutter analyze` (0 errors) and `flutter test` (55 tests) |
+| Does it build? | `flutter analyze` (0 errors) and `flutter test` (all green) |

@@ -236,7 +236,7 @@ class _MemoryMissionState extends State<MemoryMission> {
     return GestureDetector(
       onTap: () => _onCardTap(index),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
+        duration: AppMotion.adapt(context, AppMotion.medium),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: card.isMatched
@@ -261,7 +261,7 @@ class _MemoryMissionState extends State<MemoryMission> {
         ),
         child: Center(
           child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 300),
+            duration: AppMotion.adapt(context, AppMotion.medium),
             child: card.isFlipped || card.isMatched
                 ? Text(
                     card.emoji,
