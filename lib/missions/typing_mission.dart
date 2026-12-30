@@ -1,7 +1,25 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../theme/app_theme.dart';
+import 'mission_utils.dart';
+
+/// Rejects input that inserts more than one character at once, which blocks
+/// clipboard paste and word-suggestion commits while still allowing typing.
+class NoPasteTextInputFormatter extends TextInputFormatter {
+  const NoPasteTextInputFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final inserted = newValue.text.length - oldValue.text.length;
+    if (inserted > 1) return oldValue;
+    return newValue;
+  }
+}
 class TypingMission extends StatefulWidget {
   final int difficulty; // 1-5
   final VoidCallback onComplete;
@@ -23,8 +41,11 @@ class _TypingMissionState extends State<TypingMission> {
   late String _targetSentence;
   late int _sentencesRequired;
   int _sentencesCompleted = 0;
+  int _difficulty = 1;
   bool _showError = false;
   bool _showSuccess = false;
+  bool _isCompleting = false;
+  bool _completed = false;
   
   // Sentences by difficulty
   static const _easySentences = [
@@ -66,7 +87,8 @@ class _TypingMissionState extends State<TypingMission> {
   @override
   void initState() {
     super.initState();
-    _sentencesRequired = (widget.difficulty / 2).ceil();
+    _difficulty = clampMissionDifficulty(widget.difficulty);
+    _sentencesRequired = (_difficulty / 2).ceil();
     _generateSentence();
     
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -85,7 +107,7 @@ class _TypingMissionState extends State<TypingMission> {
     final random = Random();
     List<String> sentences;
     
-    switch (widget.difficulty) {
+    switch (_difficulty) {
       case 1:
         sentences = _easySentences;
         break;
@@ -107,32 +129,41 @@ class _TypingMissionState extends State<TypingMission> {
     _targetSentence = sentences[random.nextInt(sentences.length)];
   }
   
+  void _completeMission() {
+    if (_completed || !mounted) return;
+    _completed = true;
+    widget.onComplete();
+  }
+
   void _checkInput() {
+    if (_isCompleting || _completed) return;
     final input = _controller.text.trim();
     final target = _targetSentence.trim();
-    
+
     // Case-insensitive comparison
     if (input.toLowerCase() == target.toLowerCase()) {
       setState(() {
         _showSuccess = true;
         _sentencesCompleted++;
       });
-      
+
       if (_sentencesCompleted >= _sentencesRequired) {
         // Mission complete
+        _isCompleting = true;
         Future.delayed(const Duration(milliseconds: 500), () {
-          widget.onComplete();
+          _completeMission();
         });
       } else {
         // Next sentence
+        _isCompleting = true;
         Future.delayed(const Duration(milliseconds: 600), () {
-          if (mounted) {
-            setState(() {
-              _showSuccess = false;
-              _controller.clear();
-              _generateSentence();
-            });
-          }
+          if (!mounted) return;
+          setState(() {
+            _showSuccess = false;
+            _isCompleting = false;
+            _controller.clear();
+            _generateSentence();
+          });
         });
       }
     } else {
@@ -145,7 +176,7 @@ class _TypingMissionState extends State<TypingMission> {
       });
     }
   }
-  
+
   double get _typingAccuracy {
     final input = _controller.text.toLowerCase();
     final target = _targetSentence.toLowerCase();
@@ -157,7 +188,7 @@ class _TypingMissionState extends State<TypingMission> {
       if (input[i] == target[i]) correct++;
     }
     
-    return correct / target.length;
+    return clampMissionProgress(correct / target.length);
   }
 
   @override
@@ -174,7 +205,7 @@ class _TypingMissionState extends State<TypingMission> {
               const Text(
                 '⌨️ Type to Wake Up',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: AppColors.onSurface,
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
                 ),
@@ -188,7 +219,7 @@ class _TypingMissionState extends State<TypingMission> {
               Text(
                 'Sentence ${_sentencesCompleted + 1} of $_sentencesRequired',
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.6),
+                  color: AppColors.onSurfaceVariant,
                   fontSize: 16,
                 ),
               ),
@@ -227,7 +258,7 @@ class _TypingMissionState extends State<TypingMission> {
                     const Text(
                       'Type this sentence:',
                       style: TextStyle(
-                        color: Colors.white70,
+                        color: AppColors.onSurfaceVariant,
                         fontSize: 14,
                       ),
                     ),
@@ -235,7 +266,7 @@ class _TypingMissionState extends State<TypingMission> {
                     Text(
                       _targetSentence,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: AppColors.onSurface,
                         fontSize: 20,
                         fontWeight: FontWeight.w500,
                         height: 1.4,
@@ -257,7 +288,7 @@ class _TypingMissionState extends State<TypingMission> {
                   Text(
                     'Accuracy: ',
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.6),
+                      color: AppColors.onSurfaceVariant,
                       fontSize: 14,
                     ),
                   ),
@@ -282,15 +313,21 @@ class _TypingMissionState extends State<TypingMission> {
               TextField(
                 controller: _controller,
                 focusNode: _focusNode,
+                enabled: !_isCompleting,
                 textCapitalization: TextCapitalization.sentences,
+                autocorrect: false,
+                enableSuggestions: false,
+                enableInteractiveSelection: false,
+                contextMenuBuilder: (_, __) => const SizedBox.shrink(),
+                inputFormatters: const [NoPasteTextInputFormatter()],
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: AppColors.onSurface,
                   fontSize: 18,
                 ),
                 decoration: InputDecoration(
                   hintText: 'Start typing here...',
                   hintStyle: TextStyle(
-                    color: Colors.white.withOpacity(0.3),
+                    color: AppColors.onSurfaceFaint,
                   ),
                   filled: true,
                   fillColor: AppColors.surface,
@@ -313,7 +350,7 @@ class _TypingMissionState extends State<TypingMission> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: _checkInput,
+                  onPressed: _isCompleting ? null : _checkInput,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: AppColors.background,

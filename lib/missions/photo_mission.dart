@@ -1,7 +1,31 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import '../theme/app_theme.dart';
+import 'mission_utils.dart';
+
+/// Picks the front (selfie) camera by lens direction, not list position.
+CameraDescription selectPreferredCamera(List<CameraDescription> cameras) {
+  for (final camera in cameras) {
+    if (camera.lensDirection == CameraLensDirection.front) return camera;
+  }
+  return cameras.first;
+}
+
+/// True when at least one detected pose has enough confident landmarks to
+/// count as a person in frame.
+bool poseHasSubject(List<Pose> poses) {
+  for (final pose in poses) {
+    var visible = 0;
+    for (final landmark in pose.landmarks.values) {
+      if (landmark.likelihood >= 0.5) visible++;
+    }
+    if (visible >= 4) return true;
+  }
+  return false;
+}
 
 class PhotoMission extends StatefulWidget {
   final int difficulty; // 1-5
@@ -26,17 +50,23 @@ class _PhotoMissionState extends State<PhotoMission> {
   int _photosTaken = 0;
   late int _photosRequired;
   String? _errorMessage;
+  String? _captureError;
+  bool _isCompleting = false;
+  bool _completed = false;
   
   @override
   void initState() {
     super.initState();
-    _photosRequired = widget.difficulty; // 1-5 photos based on difficulty
+    _photosRequired = clampMissionDifficulty(widget.difficulty); // 1-5 photos
     _initCamera();
   }
   
   Future<void> _initCamera() async {
     try {
+      await _controller?.dispose();
+      _controller = null;
       _cameras = await availableCameras();
+      if (!mounted) return;
       if (_cameras == null || _cameras!.isEmpty) {
         setState(() {
           _errorMessage = 'No cameras available';
@@ -45,26 +75,40 @@ class _PhotoMissionState extends State<PhotoMission> {
       }
       
       // Use front camera if available (selfie), otherwise back camera
-      final cameraIndex = _cameras!.length > 1 ? 1 : 0;
+      final camera = selectPreferredCamera(_cameras!);
       
-      _controller = CameraController(
-        _cameras![cameraIndex],
+      final controller = CameraController(
+        camera,
         ResolutionPreset.medium,
         enableAudio: false,
       );
+      _controller = controller;
       
-      await _controller!.initialize();
+      await controller.initialize();
       
-      if (mounted) {
-        setState(() {
-          _isInitialized = true;
-        });
+      if (!mounted) {
+        await controller.dispose();
+        return;
       }
+      setState(() {
+        _isInitialized = true;
+        _errorMessage = null;
+      });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = 'Camera error: $e';
       });
     }
+  }
+
+  void _retryCamera() {
+    setState(() {
+      _errorMessage = null;
+      _captureError = null;
+      _isInitialized = false;
+    });
+    _initCamera();
   }
   
   @override
@@ -72,36 +116,79 @@ class _PhotoMissionState extends State<PhotoMission> {
     _controller?.dispose();
     super.dispose();
   }
+
+  void _completeMission() {
+    if (_completed || !mounted) return;
+    _completed = true;
+    widget.onComplete();
+  }
+
+  Future<bool> _verifyCapturedPhoto(XFile photo) async {
+    if (await photo.length() <= 0) return false;
+    final poseDetector = PoseDetector(
+      options: PoseDetectorOptions(mode: PoseDetectionMode.single),
+    );
+    try {
+      final poses = await poseDetector.processImage(
+        InputImage.fromFilePath(photo.path),
+      );
+      return poseHasSubject(poses);
+    } finally {
+      try {
+        await poseDetector.close();
+      } catch (_) {
+        // Ignore cleanup errors from the native detector.
+      }
+    }
+  }
   
   Future<void> _takePhoto() async {
     if (_controller == null || !_controller!.value.isInitialized) return;
-    if (_isTakingPhoto) return;
+    if (_isTakingPhoto || _isCompleting || _completed) return;
     
     setState(() {
       _isTakingPhoto = true;
+      _captureError = null;
     });
     
     try {
-      // Take the photo (we don't need to save it, just the action matters)
-      await _controller!.takePicture();
-      
+      final photo = await _controller!.takePicture();
+      final verified = await _verifyCapturedPhoto(photo);
+      try {
+        await File(photo.path).delete();
+      } catch (_) {
+        // Best-effort cleanup of the temporary capture.
+      }
+      if (!mounted) return;
+
+      if (!verified) {
+        setState(() {
+          _isTakingPhoto = false;
+          _captureError =
+              'No person detected. Hold the phone so your face and shoulders are visible.';
+        });
+        return;
+      }
+
       setState(() {
         _photosTaken++;
         _isTakingPhoto = false;
       });
       
       if (_photosTaken >= _photosRequired) {
+        _isCompleting = true;
         setState(() {
           _showSuccess = true;
         });
         
         await Future.delayed(const Duration(milliseconds: 600));
-        widget.onComplete();
+        _completeMission();
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isTakingPhoto = false;
-        _errorMessage = 'Failed to take photo: $e';
+        _captureError = 'Failed to take photo: $e';
       });
     }
   }
@@ -129,7 +216,7 @@ class _PhotoMissionState extends State<PhotoMission> {
                   const Text(
                     '📸 Take a Selfie',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: AppColors.onSurface,
                       fontSize: 28,
                       fontWeight: FontWeight.bold,
                     ),
@@ -138,7 +225,7 @@ class _PhotoMissionState extends State<PhotoMission> {
                   Text(
                     'Photo $_photosTaken of $_photosRequired',
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.6),
+                      color: AppColors.onSurfaceVariant,
                       fontSize: 16,
                     ),
                   ),
@@ -147,18 +234,29 @@ class _PhotoMissionState extends State<PhotoMission> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
                     child: LinearProgressIndicator(
-                      value: _photosTaken / _photosRequired,
+                      value: missionProgress(_photosTaken, _photosRequired),
                       minHeight: 8,
-                      backgroundColor: Colors.white.withOpacity(0.1),
+                      backgroundColor: AppColors.onSurfaceGhost,
                       valueColor: AlwaysStoppedAnimation<Color>(
                         Color.lerp(
                           AppColors.primary,
                           AppColors.success,
-                          _photosTaken / _photosRequired,
+                          missionProgress(_photosTaken, _photosRequired),
                         )!,
                       ),
                     ),
                   ),
+                  if (_captureError != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      _captureError!,
+                      style: const TextStyle(
+                        color: AppColors.error,
+                        fontSize: 13,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -236,7 +334,7 @@ class _PhotoMissionState extends State<PhotoMission> {
                         ? const Padding(
                             padding: EdgeInsets.all(20),
                             child: CircularProgressIndicator(
-                              color: Colors.white,
+                              color: AppColors.onSurface,
                               strokeWidth: 3,
                             ),
                           )
@@ -275,7 +373,7 @@ class _PhotoMissionState extends State<PhotoMission> {
             Text(
               'Initializing camera...',
               style: TextStyle(
-                color: Colors.white.withOpacity(0.6),
+                color: AppColors.onSurfaceVariant,
                 fontSize: 16,
               ),
             ),
@@ -289,36 +387,45 @@ class _PhotoMissionState extends State<PhotoMission> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(
-              Icons.error_outline,
-              color: AppColors.error,
-              size: 80,
-            ),
-            const SizedBox(height: 24),
-            Text(
-              _errorMessage!,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 18,
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.error_outline,
+                color: AppColors.error,
+                size: 80,
               ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: () {
-                // Fallback: complete mission anyway
-                widget.onComplete();
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.background,
+              const SizedBox(height: 24),
+              Text(
+                _errorMessage!,
+                style: const TextStyle(
+                  color: AppColors.onSurface,
+                  fontSize: 18,
+                ),
+                textAlign: TextAlign.center,
               ),
-              child: const Text('Skip Mission'),
-            ),
-          ],
+              const SizedBox(height: 12),
+              const Text(
+                'Grant camera permission or fix the camera, then retry. The mission cannot be skipped.',
+                style: TextStyle(
+                  color: AppColors.onSurfaceVariant,
+                  fontSize: 14,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton(
+                onPressed: _retryCamera,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.background,
+                ),
+                child: const Text('Retry Camera'),
+              ),
+            ],
+          ),
         ),
       ),
     );

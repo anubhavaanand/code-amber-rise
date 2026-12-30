@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../theme/app_theme.dart';
+import 'mission_utils.dart';
 
 class MemoryMission extends StatefulWidget {
   final int difficulty; // 1-5
@@ -25,6 +26,7 @@ class _MemoryMissionState extends State<MemoryMission> {
   int _totalPairs = 0;
   bool _isProcessing = false;
   int _attempts = 0;
+  bool _completed = false;
   
   // Emojis for card matching
   static const List<String> _allEmojis = [
@@ -41,7 +43,7 @@ class _MemoryMissionState extends State<MemoryMission> {
   
   void _setupGame() {
     // Pairs based on difficulty (2-6 pairs)
-    _totalPairs = widget.difficulty + 1;
+    _totalPairs = clampMissionDifficulty(widget.difficulty) + 1;
     final random = Random();
     
     // Select random emojis for this game
@@ -60,7 +62,7 @@ class _MemoryMissionState extends State<MemoryMission> {
   }
   
   void _onCardTap(int index) {
-    if (_isProcessing) return;
+    if (_isProcessing || _completed) return;
     if (_cards[index].isMatched) return;
     if (_cards[index].isFlipped) return;
     
@@ -78,14 +80,20 @@ class _MemoryMissionState extends State<MemoryMission> {
     });
   }
   
+  void _completeMission() {
+    if (_completed || !mounted) return;
+    _completed = true;
+    widget.onComplete();
+  }
+
   void _checkMatch() async {
     await Future.delayed(const Duration(milliseconds: 500));
-    
+
     if (!mounted) return;
-    
+
     final first = _cards[_firstCardIndex!];
     final second = _cards[_secondCardIndex!];
-    
+
     if (first.pairId == second.pairId) {
       // Match found!
       setState(() {
@@ -93,11 +101,17 @@ class _MemoryMissionState extends State<MemoryMission> {
         second.isMatched = true;
         _matchesFound++;
       });
-      
+
       // Check if game complete
       if (_matchesFound == _totalPairs) {
+        setState(() {
+          _firstCardIndex = null;
+          _secondCardIndex = null;
+          _isProcessing = false;
+        });
         await Future.delayed(const Duration(milliseconds: 300));
-        widget.onComplete();
+        _completeMission();
+        return;
       }
     } else {
       // No match, flip back
@@ -106,7 +120,7 @@ class _MemoryMissionState extends State<MemoryMission> {
         second.isFlipped = false;
       });
     }
-    
+
     setState(() {
       _firstCardIndex = null;
       _secondCardIndex = null;
@@ -131,7 +145,7 @@ class _MemoryMissionState extends State<MemoryMission> {
               const Text(
                 '🧠 Memory Match',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: AppColors.onSurface,
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
                 ),
@@ -142,7 +156,7 @@ class _MemoryMissionState extends State<MemoryMission> {
               Text(
                 'Find all $_totalPairs matching pairs',
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.6),
+                  color: AppColors.onSurfaceVariant,
                   fontSize: 16,
                 ),
               ),
@@ -165,14 +179,14 @@ class _MemoryMissionState extends State<MemoryMission> {
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: LinearProgressIndicator(
-                  value: _matchesFound / _totalPairs,
+                  value: missionProgress(_matchesFound, _totalPairs),
                   minHeight: 8,
-                  backgroundColor: Colors.white.withOpacity(0.1),
+                  backgroundColor: AppColors.onSurfaceGhost,
                   valueColor: AlwaysStoppedAnimation<Color>(
                     Color.lerp(
                       AppColors.primary,
                       AppColors.success,
-                      _matchesFound / _totalPairs,
+                      missionProgress(_matchesFound, _totalPairs),
                     )!,
                   ),
                 ),
@@ -221,7 +235,7 @@ class _MemoryMissionState extends State<MemoryMission> {
           Text(
             label,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.6),
+              color: AppColors.onSurfaceVariant,
               fontSize: 12,
             ),
           ),
@@ -273,7 +287,7 @@ class _MemoryMissionState extends State<MemoryMission> {
                 : const Icon(
                     Icons.help_outline,
                     key: ValueKey('hidden'),
-                    color: Colors.white24,
+                    color: AppColors.onSurfaceGhost,
                     size: 40,
                   ),
           ),
