@@ -55,6 +55,10 @@ class _StatsScreenState extends State<StatsScreen> {
       missionUsage[stat.missionType] = (missionUsage[stat.missionType] ?? 0) + 1;
     }
 
+    // The user may have left while the Isar query was running; calling setState
+    // on a disposed State throws (#189).
+    if (!mounted) return;
+
     setState(() {
       _recentStats = stats;
       _totalAlarms = stats.length;
