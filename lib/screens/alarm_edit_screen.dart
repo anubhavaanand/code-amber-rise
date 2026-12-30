@@ -184,8 +184,21 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
     );
 
     if (!confirmed || !mounted) return;
-    await AlarmService.deleteAlarm(widget.alarm);
-    if (mounted) Navigator.of(context).pop();
+    try {
+      await AlarmService.deleteAlarm(widget.alarm);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+    } catch (e) {
+      // A failed delete must not silently leave the editor open as if the
+      // alarm were gone (#179); surface the error and let the user retry.
+      if (!mounted) return;
+      showRiseToast(
+        context,
+        'Could not delete this alarm. Try again.',
+        icon: CupertinoIcons.exclamationmark_triangle_fill,
+        color: AppColors.error,
+      );
+    }
   }
 
   @override
