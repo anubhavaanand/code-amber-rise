@@ -114,6 +114,16 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
       dismissed: true,
       missionType: _missionType.name,
     );
+    // Schedule wake-up verification (only when the alarm asks for it).
+    final alarm = await AlarmService.getAlarm(_alarmId);
+    if (alarm?.wakeUpCheckEnabled ?? false) {
+      await AlarmService.scheduleWakeUpCheck(
+        alarmId: _alarmId,
+        missionType: _missionType.name,
+        difficulty: _difficulty,
+      );
+    }
+
     // Re-arm a repeating alarm for its next occurrence (or retire a one-time
     // alarm). AlarmManager schedules are one-shot, so nothing else does this.
     await AlarmService.rearmAfterDismiss(_alarmId, firedAt: _firedAt);

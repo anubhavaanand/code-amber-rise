@@ -42,8 +42,10 @@ class AlarmReceiver : BroadcastReceiver() {
         Log.d(TAG, "Processing alarm #$alarmId at $alarmTime")
 
         // The nominal alarm is now ringing, so the smart-alarm sensor service
-        // must stop or it could fire the same alarm a second time.
+        // must stop or it could fire the same alarm a second time. Any pending
+        // wake-up check notification for this alarm is also stale now.
         SleepTrackingService.stop(context)
+        WakeUpCheck.cancel(context, alarmId)
         
         // Start the foreground service to handle alarm
         val serviceIntent = Intent(context, AlarmService::class.java).apply {
@@ -223,6 +225,9 @@ object AlarmScheduler {
         // The tracking-start alarm is a separate PendingIntent; leaving it
         // behind would start the sensor service for a cancelled alarm.
         cancelTrackingStart(context, alarmId)
+
+        // A disabled or deleted alarm must not re-ring through a wake-up check.
+        WakeUpCheck.cancel(context, alarmId)
 
         Log.d(TAG, "Alarm #$alarmId cancelled")
     }

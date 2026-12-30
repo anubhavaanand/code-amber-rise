@@ -80,6 +80,16 @@
             android:name=".SleepTrackingReceiver"
             android:enabled="true"
             android:exported="false" />
+
+        <!-- Wake-up check: confirm the user is awake after dismissing -->
+        <receiver
+            android:name=".WakeUpCheckReceiver"
+            android:enabled="true"
+            android:exported="false" />
+        <receiver
+            android:name=".WakeUpCheckConfirmReceiver"
+            android:enabled="true"
+            android:exported="false" />
         
         <!-- Boot Receiver - Re-schedule alarms after reboot -->
         <receiver
