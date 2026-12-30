@@ -47,6 +47,10 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
     'Brutal',
   ];
 
+  /// Longest alarm name the field accepts, so labels cannot overflow the
+  /// alarms list or the notification title (#182).
+  static const int _maxLabelLength = 40;
+
   late TextEditingController _labelController;
   late TimeOfDay _selectedTime;
   late MissionType _selectedMission;
@@ -275,6 +279,9 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
                     decoration: const BoxDecoration(),
                     cursorColor: AppColors.primary,
                     maxLines: 1,
+                    // Cap the name so a very long label cannot overflow the
+                    // alarms list or the notification title (#182).
+                    maxLength: _maxLabelLength,
                   ),
                   const RiseSectionHeader('Repeat', top: 16),
                   Row(
