@@ -18,9 +18,7 @@ import '../widgets/wheel_time_picker.dart';
 /// Every row here writes to a store that something actually reads. Rows that
 /// would only set a local variable are deliberately absent.
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, required this.isar});
-
-  final dynamic isar;
+  const SettingsScreen({super.key});
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
