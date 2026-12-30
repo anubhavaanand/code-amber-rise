@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';import 'package:flutter_animate/flutter_animate.dart';
 import 'package:isar/isar.dart';
-import '../models/alarm.dart';
 import '../models/alarm_stats.dart';
 
 /// Statistics & Insights Screen - PREMIUM FEATURE (FREE!)

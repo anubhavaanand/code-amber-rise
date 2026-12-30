@@ -114,10 +114,10 @@ class _HypnogramPainter extends CustomPainter {
     void flush(int endExclusive) {
       if (runPhase == null || endExclusive <= runStart) return;
       final paint = Paint()
-        ..color = _color(runPhase!)
+        ..color = _color(runPhase)
         ..strokeWidth = stroke
         ..strokeCap = StrokeCap.round;
-      final y = yFor(runPhase!);
+      final y = yFor(runPhase);
       final x1 = runStart * stepWidth + stroke / 2;
       final x2 = endExclusive * stepWidth - stroke / 2;
       canvas.drawLine(Offset(x1, y), Offset(math.max(x1, x2), y), paint);

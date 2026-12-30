@@ -52,7 +52,7 @@ class _AlarmsTabState extends State<AlarmsTab> {
       setState(() {
         _alarms = alarms;
         _lastNight = lastNight;
-        _tracking = SleepTrackingService.instance?.isTracking ?? false;
+        _tracking = SleepTrackingService.instance.isTracking;
         _loadError = false;
         _loading = false;
       });

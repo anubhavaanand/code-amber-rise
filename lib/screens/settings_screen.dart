@@ -60,23 +60,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() {
       _preset = preset;
       _friction = friction;
-      _autoTracking = service?.autoSleepTrackingEnabled ?? false;
-      _bedtimeReminder = service?.bedtimeReminderEnabled ?? false;
-      _bedtime = service?.bedtime ?? const TimeOfDay(hour: 22, minute: 0);
+      _autoTracking = service.autoSleepTrackingEnabled;
+      _bedtimeReminder = service.bedtimeReminderEnabled;
+      _bedtime = service.bedtime;
       _loading = false;
     });
   }
 
   Future<void> _setAutoTracking(bool value) async {
     riseHaptic();
-    await SleepTrackingService.instance?.saveSettings(autoSleepTracking: value);
+    await SleepTrackingService.instance.saveSettings(autoSleepTracking: value);
     if (mounted) setState(() => _autoTracking = value);
   }
 
   Future<void> _setBedtimeReminder(bool value) async {
     riseHaptic();
     await SleepTrackingService.instance
-        ?.saveSettings(bedtimeReminder: value);
+        .saveSettings(bedtimeReminder: value);
     if (value) {
       await NotificationService.scheduleBedtimeReminder(_bedtime);
     } else {
@@ -92,7 +92,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       title: 'Bedtime',
     );
     if (picked == null) return;
-    await SleepTrackingService.instance?.saveSettings(bedtime: picked);
+    await SleepTrackingService.instance.saveSettings(bedtime: picked);
     if (_bedtimeReminder) {
       await NotificationService.scheduleBedtimeReminder(picked);
     }

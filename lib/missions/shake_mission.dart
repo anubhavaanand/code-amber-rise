@@ -55,7 +55,7 @@ class _ShakeMissionState extends State<ShakeMission> with SingleTickerProviderSt
   }
   
   void _startListening() {
-    _accelerometerSubscription = accelerometerEvents.listen((AccelerometerEvent event) {
+    _accelerometerSubscription = accelerometerEventStream().listen((AccelerometerEvent event) {
       if (_completed) return;
 
       // Calculate magnitude: sqrt(x² + y² + z²)

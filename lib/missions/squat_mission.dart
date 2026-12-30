@@ -111,7 +111,7 @@ class _SquatMissionState extends State<SquatMission> {
   }
   
   void _startListening() {
-    _accelerometerSubscription = accelerometerEvents.listen((AccelerometerEvent event) {
+    _accelerometerSubscription = accelerometerEventStream().listen((AccelerometerEvent event) {
       if (_completed) return;
 
       final wasGoingDown = _detector.isGoingDown;

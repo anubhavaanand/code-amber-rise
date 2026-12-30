@@ -10,7 +10,6 @@ SleepRecord _record({
   required int wakeMinute,
   int quality = 80,
 }) {
-  final now = DateTime(2026, 3, 10);
   final bed = DateTime(2026, 3, 10, bedHour, bedMinute);
   var wake = DateTime(2026, 3, 10, wakeHour, wakeMinute);
   // A wake time earlier than the bed time means the sleep crossed midnight.
@@ -138,42 +137,42 @@ void main() {
 
   group('social jetlag', () {
     // 2026-03-09 is a Monday ... 2026-03-15 a Sunday.
-    SleepRecord _on(DateTime bed) {
+    SleepRecord onBed(DateTime bed) {
       final wake = bed.add(const Duration(hours: 8));
       return SleepRecord.create(bedTime: bed, wakeTime: wake);
     }
 
     test('is zero when weekday and weekend midpoints match', () {
       final records = [
-        _on(DateTime(2026, 3, 9, 23)), // Mon
-        _on(DateTime(2026, 3, 10, 23)), // Tue
-        _on(DateTime(2026, 3, 14, 23)), // Sat
-        _on(DateTime(2026, 3, 15, 23)), // Sun
+        onBed(DateTime(2026, 3, 9, 23)), // Mon
+        onBed(DateTime(2026, 3, 10, 23)), // Tue
+        onBed(DateTime(2026, 3, 14, 23)), // Sat
+        onBed(DateTime(2026, 3, 15, 23)), // Sun
       ];
       expect(SleepAnalytics.socialJetlagMinutes(records), 0);
     });
 
     test('measures the weekend lie-in', () {
       final records = [
-        _on(DateTime(2026, 3, 9, 23)), // Mon 23:00 -> mid 03:00
-        _on(DateTime(2026, 3, 10, 23)), // Tue 23:00 -> mid 03:00
-        _on(DateTime(2026, 3, 14, 1)), // Sat 01:00 -> mid 05:00
-        _on(DateTime(2026, 3, 15, 1)), // Sun 01:00 -> mid 05:00
+        onBed(DateTime(2026, 3, 9, 23)), // Mon 23:00 -> mid 03:00
+        onBed(DateTime(2026, 3, 10, 23)), // Tue 23:00 -> mid 03:00
+        onBed(DateTime(2026, 3, 14, 1)), // Sat 01:00 -> mid 05:00
+        onBed(DateTime(2026, 3, 15, 1)), // Sun 01:00 -> mid 05:00
       ];
       expect(SleepAnalytics.socialJetlagMinutes(records), 120);
       expect(SleepAnalytics.socialJetlagLabel(records), '2h 0m');
     });
 
     test('unknown when one group is empty', () {
-      final records = [_on(DateTime(2026, 3, 9, 23))]; // Monday only
+      final records = [onBed(DateTime(2026, 3, 9, 23))]; // Monday only
       expect(SleepAnalytics.socialJetlagMinutes(records), -1);
       expect(SleepAnalytics.socialJetlagLabel(records), '--');
     });
 
     test('honours a custom rest-day set', () {
       final records = [
-        _on(DateTime(2026, 3, 9, 23)), // Mon
-        _on(DateTime(2026, 3, 10, 23)), // Tue
+        onBed(DateTime(2026, 3, 9, 23)), // Mon
+        onBed(DateTime(2026, 3, 10, 23)), // Tue
       ];
       // Treat Monday as a rest day: one rest, one work, so jetlag is defined.
       final monday = SleepAnalytics.socialJetlagMinutes(

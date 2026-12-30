@@ -18,8 +18,6 @@ class NapTimerScreen extends StatefulWidget {
 
 class _NapTimerScreenState extends State<NapTimerScreen> {
   int _selectedMinutes = 20;
-  bool _isNapActive = false;
-  DateTime? _napEndTime;
   String _selectedPreset = 'Power Nap';
 
   @override

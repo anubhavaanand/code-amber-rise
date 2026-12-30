@@ -43,7 +43,7 @@ class _SleepTabState extends State<SleepTab> {
     setState(() {
       _lastNight = record;
       _recordCount = count;
-      _tracking = SleepTrackingService.instance?.isTracking ?? false;
+      _tracking = SleepTrackingService.instance.isTracking;
       _loading = false;
     });
   }
@@ -80,7 +80,7 @@ class _SleepTabState extends State<SleepTab> {
                   leading: const Icon(Icons.history, size: 20),
                   title: const Text('Sleep history', style: TextStyle(fontSize: 14.5)),
                   subtitle: Text(
-                    '${_recordCount} night${_recordCount == 1 ? '' : 's'} recorded',
+                    '$_recordCount night${_recordCount == 1 ? '' : 's'} recorded',
                     style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
                   ),
                   trailing: const Icon(Icons.chevron_right, size: 18),
