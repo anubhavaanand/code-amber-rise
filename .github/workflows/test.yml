@@ -7,18 +7,32 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
-    name: Test
+    name: Test and Android build
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
     - uses: actions/checkout@v4
 
+    - name: Set up Java
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'temurin'
+        java-version: '17'
+
     - name: Set up Flutter
       uses: subosito/flutter-action@v2
       with:
-        flutter-version: '3.x'
+        flutter-version: '3.50.0'
         channel: 'stable'
 
     - name: Get dependencies
@@ -34,3 +48,8 @@ jobs:
 
     - name: Run tests
       run: flutter test
+
+    # Compiles the Kotlin alarm/sleep services and packages the native layer,
+    # which flutter test alone does not exercise.
+    - name: Build debug APK (Android native compile)
+      run: flutter build apk --debug
