@@ -18,7 +18,6 @@ import kotlin.math.roundToInt
  * One point = one 10 second sample.
  */
 class SleepPhaseDetector(
-    private val isSmartWatch: Boolean = false,
     private val sensitivity: MovementSensitivity = MovementSensitivity.STANDARD,
 ) {
     enum class Phase { UNKNOWN, DEEP_SLEEP, LIGHT_SLEEP }
@@ -35,15 +34,6 @@ class SleepPhaseDetector(
     /** Sliding window mirroring com.urbandroid.sleep.snoring.feature.Moving. */
     private class Moving(private val period: Int) {
         private val values = ArrayDeque<Double>()
-
-        fun sum(value: Double): Double {
-            values.addLast(value)
-            while (values.size > period + 1) values.removeFirst()
-            val start = if (values.size > period) values.size - period else 0
-            var total = 0.0
-            for (i in start until values.size) total += values[i]
-            return total
-        }
 
         /** Exact percentile with linear interpolation (Periodile.evaluate). */
         fun quantile(value: Double, q: Double): Double {
@@ -81,7 +71,8 @@ class SleepPhaseDetector(
     val currentPhase: Phase get() = phase
     val pointCount: Int get() = pointsCount
 
-    private val shortWindowLength: Int get() = if (isSmartWatch) 12 else 6
+    /** Short window length: 1 minute (six 10 s points) on the phone. */
+    private val shortWindowLength: Int = SHORT_WINDOW_LENGTH
 
     /**
      * Feeds one raw accelerometer magnitude (m/s^2, ~9.8 at rest).
@@ -149,6 +140,10 @@ class SleepPhaseDetector(
         highActivityWindow.clear()
         someActivityWindow.clear()
         pointsCount = 0
+        // Reset callCount too (#196): it drives the MAX_FLOOR_POINTS warm-up
+        // scaling, so a stale count after a missing-data reset would suppress
+        // that floor for the rest of the session. Mirrors the Dart port.
+        callCount = 0
         phase = Phase.UNKNOWN
     }
 
@@ -172,7 +167,9 @@ class SleepPhaseDetector(
     private fun missingRatio(): Double {
         if (missingWindow.isEmpty()) return 0.0
         val missing = missingWindow.count { it }
-        return missing.toDouble() / LONG_WINDOW_LENGTH
+        // Divide by the observed window size, not the assumed full 5 minutes
+        // (#198), so missing samples are weighted correctly during warm-up.
+        return missing.toDouble() / missingWindow.size
     }
 
     private fun pushWindow(window: ArrayDeque<Double>, value: Double, length: Int) {
@@ -188,6 +185,7 @@ class SleepPhaseDetector(
         private const val WARMUP_POINTS = 30
         private const val MAX_FLOOR_POINTS = 360
         private const val LONG_WINDOW_LENGTH = 30
+        private const val SHORT_WINDOW_LENGTH = 6
         private const val MAX_QUANTILE = 0.995
 
         const val SOME_ACTIVITY_THRESHOLD = 2.5

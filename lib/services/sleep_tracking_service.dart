@@ -39,9 +39,11 @@ class SleepTrackingService {
   /// stationary.  Calibrated empirically against a resting phone on a mattress.
   static const double _stationaryThreshold = 0.05;
 
-  /// Number of accelerometer samples that correspond to roughly 10 minutes,
-  /// assuming a sensor update rate of ~10 Hz (10 samples/s × 60 s × 10 min).
-  static const int _samplesPerTenMinutes = 6000;
+  /// A tracking bucket spans this much wall-clock time, regardless of the
+  /// sensor's update rate. sensors_plus delivers ~5 Hz by default, so a
+  /// sample-count bucket would be twice as long as intended (#38); timing the
+  /// bucket keeps the hypnogram's 10-minute axis correct.
+  static const Duration _bucketDuration = Duration(minutes: 10);
 
   // Sleep-phase movement thresholds (m/s² delta between consecutive samples):
   //   > 1.5  → clearly awake / tossing-and-turning
@@ -61,10 +63,18 @@ class SleepTrackingService {
   Timer? _autoDetectTimer;
 
   // Accelerometer accumulators
-  double _lastMagnitude = 0;
+  /// Nullable so the first sample seeds the baseline without counting the
+  /// ~9.8 m/s² gravity step as movement (#39).
+  double? _lastMagnitude;
   double _movementSum = 0;
   int _movementSampleCount = 0;
   double _currentMovement = 0;
+
+  /// Wall-clock start of the current bucket. Buckets are timed rather than
+  /// counted so the 10-minute phase axis stays correct at any sensor rate
+  /// (#38): sensors_plus delivers ~5 Hz by default, not the 10 Hz assumed by
+  /// a fixed sample count.
+  DateTime _bucketStart = DateTime.now();
 
   // Collected sleep data
   final List<double> _movementData = [];
@@ -73,7 +83,15 @@ class SleepTrackingService {
   // Auto-detect accumulators (used before tracking officially begins)
   double _detectMovementSum = 0;
   int _detectSampleCount = 0;
-  int _stationaryMinutes = 0;
+
+  /// When the current stationary streak began; null when not stationary.
+  /// Anchors both the ≥15-minute auto-start and the detected bed time (#146).
+  DateTime? _stationarySince;
+
+  /// Wall-clock start of the current detection window. Elapsed time is measured
+  /// against real timestamps so Doze-throttled timer ticks cannot over- or
+  /// under-count stationary minutes (#147).
+  DateTime _detectWindowStart = DateTime.now();
   StreamSubscription? _detectAccelSub;
 
   // ── State stream ──────────────────────────────────────────────────────────
@@ -88,7 +106,13 @@ class SleepTrackingService {
   // ── Lifecycle ──────────────────────────────────────────────────────────────
 
   /// Create and initialise the singleton.  Must be called once at app start.
+  ///
+  /// Idempotent (#149): if a service already exists it is returned as-is
+  /// rather than replaced, so a second call cannot orphan the previous
+  /// instance's subscriptions, timer and stream controller.
   static Future<SleepTrackingService> initialize(Isar isar) async {
+    final existing = _instance;
+    if (existing != null) return existing;
     _instance = SleepTrackingService._(isar);
     await _instance!._loadSettings();
     return _instance!;
@@ -182,7 +206,8 @@ class SleepTrackingService {
     _movementSum = 0;
     _movementSampleCount = 0;
     _currentMovement = 0;
-    _lastMagnitude = 0;
+    _lastMagnitude = null;
+    _bucketStart = DateTime.now();
 
     _startAccelerometer();
 
@@ -264,38 +289,82 @@ class SleepTrackingService {
   void _startAutoDetection() {
     _detectMovementSum = 0;
     _detectSampleCount = 0;
-    _stationaryMinutes = 0;
-    double lastMag = 0;
+    _stationarySince = null;
+    _detectWindowStart = DateTime.now();
+    double? lastMag;
 
     _detectAccelSub = accelerometerEventStream().listen((event) {
       final mag = sqrt(
         event.x * event.x + event.y * event.y + event.z * event.z,
       );
-      _detectMovementSum += (mag - lastMag).abs();
+      // Seed the baseline on the first sample; |9.8 - 0| is gravity, not
+      // movement, and would bias the stationary average (#39).
+      if (lastMag != null) {
+        _detectMovementSum += (mag - lastMag!).abs();
+      }
       lastMag = mag;
       _detectSampleCount++;
     });
 
-    // Check every 5 minutes whether the device has been stationary.
+    // Check every 5 minutes whether the device has been stationary. Stationary
+    // time is measured against real window timestamps, not a per-tick guess, so
+    // Doze-throttled ticks cannot over- or under-count (#147).
     _autoDetectTimer = Timer.periodic(const Duration(minutes: 5), (_) {
+      final now = DateTime.now();
+      final windowStart = _detectWindowStart;
+      _detectWindowStart = now;
+
       if (_detectSampleCount == 0) return;
       final avg = _detectMovementSum / _detectSampleCount;
       _detectMovementSum = 0;
       _detectSampleCount = 0;
 
-      if (avg < _stationaryThreshold) {
-        _stationaryMinutes += 5;
-        if (_stationaryMinutes >= 15) {
-          // Phone has been stationary for ≥15 min → auto-start tracking.
-          _stopAutoDetection();
-          final detectedBedTime =
-              DateTime.now().subtract(Duration(minutes: _stationaryMinutes));
-          startTracking(auto: true, detectedBedTime: detectedBedTime);
-        }
-      } else {
-        _stationaryMinutes = 0;
+      final result = evaluateStationaryWindow(
+        windowAverageMovement: avg,
+        windowStart: windowStart,
+        now: now,
+        streakStart: _stationarySince,
+      );
+      _stationarySince = result.streakStart;
+      // The bed time is captured from the streak result before stopping, so it
+      // is the real onset (~15 min ago), not "now" (#146).
+      final bedTime = result.bedTime;
+      if (bedTime != null) {
+        _stopAutoDetection();
+        startTracking(auto: true, detectedBedTime: bedTime);
       }
     });
+  }
+
+  /// Decides whether a stationary detection window continues, breaks, or reaches
+  /// the auto-start threshold, and the bed time to record when it does.
+  ///
+  /// Pure and timestamp-driven so it is unit-testable (#146, #147):
+  ///  - a moving window ([windowAverageMovement] ≥ threshold) breaks the streak;
+  ///  - a stationary window anchors the streak at its start and measures elapsed
+  ///    time from real timestamps rather than adding a fixed 5 minutes per tick;
+  ///  - once the streak is ≥15 minutes, [bedTime] is the streak onset.
+  @visibleForTesting
+  static ({DateTime? streakStart, DateTime? bedTime}) evaluateStationaryWindow({
+    required double windowAverageMovement,
+    required DateTime windowStart,
+    required DateTime now,
+    required DateTime? streakStart,
+  }) {
+    const thresholdMinutes = 15;
+
+    if (windowAverageMovement >= _stationaryThreshold) {
+      // Moving: the streak is broken.
+      return (streakStart: null, bedTime: null);
+    }
+
+    // Stationary: the streak began no later than this window's start.
+    final start = streakStart ?? windowStart;
+    final elapsedMinutes = now.difference(start).inMinutes;
+    if (elapsedMinutes >= thresholdMinutes) {
+      return (streakStart: start, bedTime: start);
+    }
+    return (streakStart: start, bedTime: null);
   }
 
   void _stopAutoDetection() {
@@ -303,7 +372,8 @@ class SleepTrackingService {
     _detectAccelSub = null;
     _autoDetectTimer?.cancel();
     _autoDetectTimer = null;
-    _stationaryMinutes = 0;
+    _stationarySince = null;
+    _detectWindowStart = DateTime.now();
   }
 
   // ── Accelerometer (active tracking) ──────────────────────────────────────
@@ -313,20 +383,28 @@ class SleepTrackingService {
       final mag = sqrt(
         event.x * event.x + event.y * event.y + event.z * event.z,
       );
-      final delta = (mag - _lastMagnitude).abs();
+      // The first sample seeds the baseline; counting |9.8 - 0| as movement
+      // would bias the first EMA sample and phase toward awake (#39).
+      final delta = _lastMagnitude == null ? 0.0 : (mag - _lastMagnitude!).abs();
       _lastMagnitude = mag;
 
       _movementSum += delta;
       _movementSampleCount++;
       _currentMovement = _currentMovement * 0.9 + delta * 0.1;
 
-      // Flush roughly every 10 minutes (see _samplesPerTenMinutes).
-      if (_movementSampleCount >= _samplesPerTenMinutes) {
-        final avg = _movementSum / _movementSampleCount;
+      // Flush a bucket every 10 minutes of wall-clock time. Timing the bucket
+      // (rather than counting samples) keeps the phase axis correct whatever
+      // the sensor rate is (#38).
+      final now = DateTime.now();
+      if (now.difference(_bucketStart) >= _bucketDuration) {
+        final avg = _movementSampleCount > 0
+            ? _movementSum / _movementSampleCount
+            : 0.0;
         _movementData.add(avg);
         _addPhase(avg, emit: true);
         _movementSum = 0;
         _movementSampleCount = 0;
+        _bucketStart = now;
       }
     });
   }

@@ -76,4 +76,77 @@ void main() {
       expect(state.currentMovement, closeTo(0.2, 0.001));
     });
   });
+
+  group('evaluateStationaryWindow', () {
+    // A stationary average is below the threshold; a moving one is at/above it.
+    const stationary = 0.01;
+    const moving = 0.5;
+
+    test('a moving window breaks the streak and yields no bed time (#146)', () {
+      final start = DateTime(2026, 1, 1, 22, 0);
+      final result = SleepTrackingService.evaluateStationaryWindow(
+        windowAverageMovement: moving,
+        windowStart: start,
+        now: start.add(const Duration(minutes: 5)),
+        streakStart: start,
+      );
+      expect(result.streakStart, isNull);
+      expect(result.bedTime, isNull);
+    });
+
+    test('the first stationary window anchors the streak at its start', () {
+      final windowStart = DateTime(2026, 1, 1, 22, 0);
+      final now = windowStart.add(const Duration(minutes: 5));
+      final result = SleepTrackingService.evaluateStationaryWindow(
+        windowAverageMovement: stationary,
+        windowStart: windowStart,
+        now: now,
+        streakStart: null,
+      );
+      expect(result.streakStart, windowStart);
+      // Only 5 minutes stationary so far - below the 15-minute threshold.
+      expect(result.bedTime, isNull);
+    });
+
+    test('bed time is the real streak onset, not "now" (#146)', () {
+      // Streak began at 22:00; it is now 22:15 and still stationary.
+      final streakStart = DateTime(2026, 1, 1, 22, 0);
+      final now = DateTime(2026, 1, 1, 22, 15);
+      final result = SleepTrackingService.evaluateStationaryWindow(
+        windowAverageMovement: stationary,
+        windowStart: now.subtract(const Duration(minutes: 5)),
+        now: now,
+        streakStart: streakStart,
+      );
+      expect(result.streakStart, streakStart);
+      // The bug reported in #146 was that this came back as "now"; it must be
+      // the onset ~15 minutes earlier.
+      expect(result.bedTime, streakStart);
+      expect(now.difference(result.bedTime!).inMinutes, 15);
+    });
+
+    test('elapsed time uses real timestamps, not a per-tick guess (#147)', () {
+      // A Doze-throttled timer that fires late: the window is 9 minutes of real
+      // time, and the streak must be measured from those timestamps.
+      final streakStart = DateTime(2026, 1, 1, 22, 0);
+      final now = DateTime(2026, 1, 1, 22, 14);
+      final result = SleepTrackingService.evaluateStationaryWindow(
+        windowAverageMovement: stationary,
+        windowStart: streakStart,
+        now: now,
+        streakStart: streakStart,
+      );
+      // 14 real minutes - still short of 15, so no bed time yet.
+      expect(result.bedTime, isNull);
+      expect(result.streakStart, streakStart);
+
+      final reached = SleepTrackingService.evaluateStationaryWindow(
+        windowAverageMovement: stationary,
+        windowStart: streakStart,
+        now: DateTime(2026, 1, 1, 22, 15),
+        streakStart: streakStart,
+      );
+      expect(reached.bedTime, streakStart);
+    });
+  });
 }
