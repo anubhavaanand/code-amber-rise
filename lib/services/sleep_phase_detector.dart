@@ -120,6 +120,11 @@ class SleepPhaseDetector {
   static const int _normalizationWindow = 720;
 
   /// Number of points before activity classification starts (30 points = 5 min).
+  ///
+  /// Mirrors `WARMUP_POINTS` in the Kotlin detector, which the two ports keep
+  /// in sync. The Dart port does not classify activity itself, so the constant
+  /// is unused here but documents the shared algorithm.
+  // ignore: unused_field
   static const int _warmupPoints = 30;
 
   /// While fewer than this many points have been seen, the scaling maximum is
