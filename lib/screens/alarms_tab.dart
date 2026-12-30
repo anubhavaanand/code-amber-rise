@@ -4,9 +4,11 @@ import 'package:isar/isar.dart';
 import '../models/alarm.dart';
 import '../models/sleep_record.dart';
 import '../services/alarm_service.dart';
+import '../services/log.dart';
 import '../services/sleep_tracking_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/next_alarm_card.dart';
+import '../widgets/rise_button.dart';
 import '../widgets/rise_ui.dart';
 import 'alarm_edit_screen.dart';
 import 'night_clock_screen.dart';
@@ -29,6 +31,7 @@ class _AlarmsTabState extends State<AlarmsTab> {
   List<Alarm> _alarms = [];
   SleepRecord? _lastNight;
   bool _loading = true;
+  bool _loadError = false;
   bool _tracking = false;
 
   @override
@@ -38,19 +41,31 @@ class _AlarmsTabState extends State<AlarmsTab> {
   }
 
   Future<void> _load() async {
-    final alarms = await widget.isar.alarms.where().sortByTime().findAll();
-    final lastNight = await widget.isar.sleepRecords
-        .where()
-        .sortByBedTimeDesc()
-        .findFirst();
+    try {
+      final alarms = await widget.isar.alarms.where().sortByTime().findAll();
+      final lastNight = await widget.isar.sleepRecords
+          .where()
+          .sortByBedTimeDesc()
+          .findFirst();
 
-    if (!mounted) return;
-    setState(() {
-      _alarms = alarms;
-      _lastNight = lastNight;
-      _tracking = SleepTrackingService.instance?.isTracking ?? false;
-      _loading = false;
-    });
+      if (!mounted) return;
+      setState(() {
+        _alarms = alarms;
+        _lastNight = lastNight;
+        _tracking = SleepTrackingService.instance?.isTracking ?? false;
+        _loadError = false;
+        _loading = false;
+      });
+    } catch (e, st) {
+      // An Isar error or a locked database must not leave the tab spinning
+      // forever (#185): show a retry state instead.
+      logError('❌ Error loading alarms tab: $e\n$st');
+      if (!mounted) return;
+      setState(() {
+        _loadError = true;
+        _loading = false;
+      });
+    }
   }
 
   Alarm? get _nextAlarm {
@@ -118,6 +133,26 @@ class _AlarmsTabState extends State<AlarmsTab> {
   @override
   Widget build(BuildContext context) {
     if (_loading) return const RiseLoading();
+
+    if (_loadError) {
+      return RiseEmptyState(
+        icon: CupertinoIcons.exclamationmark_triangle_fill,
+        title: 'Could not load your alarms',
+        subtitle: 'Something went wrong while reading your data. '
+            'Pull down or tap Retry to try again.',
+        action: RiseButton.primary(
+          label: 'Retry',
+          icon: CupertinoIcons.arrow_clockwise,
+          onPressed: () {
+            setState(() {
+              _loadError = false;
+              _loading = true;
+            });
+            _load();
+          },
+        ),
+      );
+    }
 
     final next = _nextAlarm;
 
