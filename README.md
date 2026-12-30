@@ -43,6 +43,43 @@
 
 ---
 
+## Quick start
+
+**Prerequisites**
+
+- Flutter **3.50.0** (minimum 3.27.0) with Dart 3.6+ — check with `flutter --version`
+- Android SDK (compile/target SDK 36) and Java 17
+- An Android device or emulator running Android 7.0 (API 24) or newer
+
+**Run locally**
+
+```bash
+flutter pub get
+flutter run
+```
+
+**Check your change**
+
+```bash
+flutter analyze   # must report 0 errors
+flutter test
+```
+
+Isar's generated `*.g.dart` files are committed, so `build_runner` is not
+needed for a fresh clone. If you change an Isar model, run it as described in
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+**Release builds**
+
+See [docs/RELEASE.md](docs/RELEASE.md) for release signing with
+`android/key.properties`, Android App Bundle and per-ABI APK builds, and the
+Google Play declarations Rise requires.
+
+**Fonts**
+
+Rise bundles [Inter](https://github.com/rsms/inter) by Rasmus Andersson under
+the [SIL Open Font License 1.1](assets/fonts/OFL.txt).
+
 <div align="center">
 
 <sub>Android · Flutter · Kotlin · Isar · offline-first · no account required</sub>
