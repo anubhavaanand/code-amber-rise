@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
@@ -112,6 +113,14 @@ Future<void> requestStartupPermissions() async {
     // Android-specific permissions
     if (await Permission.scheduleExactAlarm.isDenied) {
       await Permission.scheduleExactAlarm.request();
+    }
+
+    // Battery optimisation exemption (#169): without it Doze can still defer
+    // the alarm and the service start on aggressive OEM builds. The permission
+    // only exists on Android.
+    if (defaultTargetPlatform == TargetPlatform.android &&
+        await Permission.ignoreBatteryOptimizations.isDenied) {
+      await Permission.ignoreBatteryOptimizations.request();
     }
   } catch (e) {
     logError('Permission request failed: $e');
