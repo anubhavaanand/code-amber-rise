@@ -13,18 +13,8 @@ class NotificationService {
     // Android initialization settings
     const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
     
-    // iOS initialization settings
-    const iosSettings = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
-      requestCriticalPermission: true, // Critical alerts for iOS
-    );
-    
-    const initSettings = InitializationSettings(
-      android: androidSettings,
-      iOS: iosSettings,
-    );
+    // Android-only project: no iOS settings are configured.
+    const initSettings = InitializationSettings(android: androidSettings);
     
     await _notifications.initialize(
       initSettings,
@@ -102,10 +92,6 @@ class NotificationService {
           priority: Priority.high,
           icon: '@mipmap/ic_launcher',
         ),
-        iOS: const DarwinNotificationDetails(
-          presentAlert: true,
-          presentSound: true,
-        ),
       ),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       uiLocalNotificationDateInterpretation:
@@ -121,50 +107,6 @@ class NotificationService {
   }
   
 
-  /// iOS notification cascade (32 notifications over 16 minutes)
-  static Future<void> scheduleIOSAlarmCascade(
-    int alarmId,
-    DateTime alarmTime,
-  ) async {
-    // Schedule 32 notifications at 30-second intervals
-    for (int i = 0; i < 32; i++) {
-      final scheduledTime = tz.TZDateTime.from(
-        alarmTime.add(Duration(seconds: 30 * i)),
-        tz.local,
-      );
-      
-      await _notifications.zonedSchedule(
-        alarmId * 100 + i, // Unique ID for each notification
-        '⏰ WAKE UP!',
-        'Complete mission to dismiss',
-        scheduledTime,
-        const NotificationDetails(
-          iOS: DarwinNotificationDetails(
-            presentAlert: true,
-            presentSound: true,
-            sound: 'alarm_sound.wav',
-            interruptionLevel: InterruptionLevel.critical,
-          ),
-        ),
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
-      );
-    }
-  }
-  
-  /// Cancel all Flutter notifications for an alarm.
-  ///
-  /// The ringing alarm, snooze and wake-up check are AlarmManager alarms, not
-  /// Flutter notifications; only the main notification id and the iOS cascade
-  /// remain here.
-  static Future<void> cancelAlarmNotifications(int alarmId) async {
-    await _notifications.cancel(alarmId);
-    for (int i = 0; i < 32; i++) {
-      await _notifications.cancel(alarmId * 100 + i);
-    }
-  }
-  
   static void Function()? _bedtimeTapCallback;
 
   /// Register a callback that fires when the bedtime reminder notification
