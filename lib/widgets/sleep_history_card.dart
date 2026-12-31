@@ -16,11 +16,13 @@ class SleepHistoryCard extends StatelessWidget {
     required this.record,
     required this.expanded,
     required this.onToggle,
+    required this.onDelete,
   });
 
   final SleepRecord record;
   final bool expanded;
   final VoidCallback onToggle;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +46,11 @@ class SleepHistoryCard extends StatelessWidget {
                 crossFadeState: expanded
                     ? CrossFadeState.showFirst
                     : CrossFadeState.showSecond,
-                firstChild: _Detail(record: record, theme: theme),
+                firstChild: _Detail(
+                  record: record,
+                  theme: theme,
+                  onDelete: onDelete,
+                ),
                 secondChild: const SizedBox.shrink(),
               ),
             ],
@@ -147,10 +153,15 @@ class _Row extends StatelessWidget {
 }
 
 class _Detail extends StatelessWidget {
-  const _Detail({required this.record, required this.theme});
+  const _Detail({
+    required this.record,
+    required this.theme,
+    required this.onDelete,
+  });
 
   final SleepRecord record;
   final ThemeData theme;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -187,6 +198,16 @@ class _Detail extends StatelessWidget {
                     ?.copyWith(fontWeight: FontWeight.w600),
               ),
             ],
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: onDelete,
+              icon: const Icon(Icons.delete_outline, size: 18),
+              label: const Text('Delete record'),
+              style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            ),
           ),
         ],
       ),
