@@ -19,10 +19,15 @@ class AlarmEditScreen extends StatefulWidget {
     super.key,
     required this.alarm,
     required this.isar,
+    required this.isNew,
   });
 
   final Alarm alarm;
   final Isar isar;
+
+  /// Whether this alarm has not been persisted yet. Passed explicitly by the
+  /// caller instead of inferring it from the autoIncrement sentinel (#184).
+  final bool isNew;
 
   @override
   State<AlarmEditScreen> createState() => _AlarmEditScreenState();
@@ -70,8 +75,6 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
 
   bool _showAdvanced = false;
   bool _saving = false;
-
-  bool get _isNew => widget.alarm.id == Isar.autoIncrement;
 
   @override
   void initState() {
@@ -144,7 +147,10 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
         ..gentleWakeEnabled = _gentleWake
         ..gentleWakeDurationSeconds = _gentleSeconds
         ..snoozeDurationMinutes = _snoozeMinutes
-        ..maxSnoozeCount = _maxSnooze;
+        ..maxSnoozeCount = _maxSnooze
+        // A save starts a fresh cycle; yesterday's snooze count must not
+        // carry over (#181).
+        ..currentSnoozeCount = 0;
 
       // scheduleAlarm returns false (and rolls the alarm back) when the OS
       // refuses to arm it; it can still throw on a DB failure. Either way the
@@ -231,7 +237,7 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (!_isNew)
+                if (!widget.isNew)
                   RiseNavAction(
                     icon: CupertinoIcons.trash,
                     tooltip: 'Delete',

@@ -483,4 +483,24 @@ void main() {
     });
   });
 
+
+  group('Alarm.repeatDaysString out-of-range guards (#44)', () {
+    test('ignores invalid weekdays instead of throwing RangeError', () {
+      final alarm = Alarm.create(time: DateTime(2026, 3, 10, 7))
+        ..repeatDays = [0, 1, 99, -1];
+      expect(alarm.repeatDaysString, 'Mon, Tue');
+    });
+
+    test('all-invalid weekdays fall back to one-time', () {
+      final alarm = Alarm.create(time: DateTime(2026, 3, 10, 7))
+        ..repeatDays = [7, 42];
+      expect(alarm.repeatDaysString, 'One-time');
+    });
+
+    test('duplicate weekdays are de-duplicated', () {
+      final alarm = Alarm.create(time: DateTime(2026, 3, 10, 7))
+        ..repeatDays = [4, 0, 0, 2];
+      expect(alarm.repeatDaysString, 'Fri, Mon, Wed');
+    });
+  });
 }
