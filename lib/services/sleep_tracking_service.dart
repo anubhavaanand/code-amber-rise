@@ -17,6 +17,9 @@ import '../models/sleep_record.dart';
 ///   window and the phone is stationary for ≥15 minutes.
 /// - Persist completed [SleepRecord]s to the Isar database.
 /// - Expose live tracking state via [stateStream].
+/// Sessions shorter than this are discarded instead of saved (#155).
+const int minRecordedSessionSeconds = 60;
+
 class SleepTrackingService {
   static SleepTrackingService? _instance;
 
@@ -233,6 +236,14 @@ class SleepTrackingService {
 
     _isTracking = false;
     _isAutoTracking = false;
+
+    // A session that lasted only seconds (accidental start/stop, or the app
+    // was closed right after opening tracking) is noise, not a night's sleep;
+    // don't pollute history and averages with it (#155).
+    if (wakeTime.difference(_bedTime!).inSeconds < minRecordedSessionSeconds) {
+      _emitState(const SleepTrackingState(isTracking: false));
+      return null;
+    }
 
     // Flush any partial 10-minute window
     if (_movementSampleCount > 0) {
