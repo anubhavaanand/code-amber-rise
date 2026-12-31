@@ -121,6 +121,69 @@ class _YouTabState extends State<YouTab> {
   }
 }
 
+
+/// A sleep shorter than this is treated as a nap rather than a night
+/// (#60, #61). The app does not persist a nap flag on SleepRecord.
+const int minNightSleepMinutes = 180;
+
+/// Whether [record] counts as a night's sleep for the You tab.
+bool isNightSleep(SleepRecord record) =>
+    record.totalSleepMinutes >= minNightSleepMinutes;
+
+/// Calendar-night key for a sleep record: bedtimes after noon belong to that
+/// date, bedtimes before noon (e.g. 01:00) belong to the previous night.
+DateTime nightOf(SleepRecord record) {
+  final d = record.bedTime;
+  final date = DateTime.utc(d.year, d.month, d.day);
+  return d.hour < 12 ? date.subtract(const Duration(days: 1)) : date;
+}
+
+/// Current and best runs of consecutive nights that met [goalMinutes],
+/// counting each calendar night once and ignoring naps (#61).
+({int current, int best}) nightStreaks(
+  Iterable<SleepRecord> records,
+  double goalMinutes, {
+  DateTime? now,
+}) {
+  final totals = <DateTime, int>{};
+  for (final r in records) {
+    if (!isNightSleep(r)) continue;
+    final key = nightOf(r);
+    totals[key] = (totals[key] ?? 0) + r.totalSleepMinutes;
+  }
+  if (totals.isEmpty) return (current: 0, best: 0);
+
+  final today = now ?? DateTime.now();
+  var anchor = DateTime.utc(today.year, today.month, today.day);
+  if (!totals.containsKey(anchor)) {
+    anchor = anchor.subtract(const Duration(days: 1));
+  }
+  var current = 0;
+  var cursor = anchor;
+  while ((totals[cursor] ?? 0) >= goalMinutes) {
+    current++;
+    cursor = cursor.subtract(const Duration(days: 1));
+  }
+
+  final keys = totals.keys.toList()..sort();
+  var best = 0;
+  var run = 0;
+  DateTime? prev;
+  for (final key in keys) {
+    final met = totals[key]! >= goalMinutes;
+    if (!met) {
+      run = 0;
+    } else if (prev != null && key.difference(prev).inDays == 1) {
+      run++;
+    } else {
+      run = 1;
+    }
+    if (met && run > best) best = run;
+    prev = key;
+  }
+  return (current: current, best: best);
+}
+
 /// Everything the tab shows, computed once from the record list.
 class _Stats {
   _Stats({
@@ -146,7 +209,10 @@ class _Stats {
   final SleepRecord? lastNight;
 
   factory _Stats.from(List<SleepRecord> records, double goalHours) {
-    if (records.isEmpty) {
+    // Naps are not nights: keep them out of the night averages, streaks and
+    // the "last night" summary (#60, #61).
+    final nights = records.where(isNightSleep).toList();
+    if (nights.isEmpty) {
       return _Stats(
         nights: 0,
         avgQuality: 0,
@@ -168,7 +234,7 @@ class _Stats {
     var remSum = 0.0;
     var best = 0;
 
-    for (final r in records) {
+    for (final r in nights) {
       qualitySum += r.sleepQuality;
       final m = r.totalSleepMinutes;
       minutesSum += m;
@@ -177,40 +243,20 @@ class _Stats {
       if (m > best) best = m;
     }
 
-    // Streak: consecutive nights (walking back from the newest) that met the goal.
-    var streak = 0;
-    for (final r in records) {
-      if (r.totalSleepMinutes >= goalMinutes) {
-        streak++;
-      } else {
-        break;
-      }
-    }
-
-    // Best streak across the whole history.
-    var bestStreak = 0;
-    var run = 0;
-    for (final r in records) {
-      if (r.totalSleepMinutes >= goalMinutes) {
-        run++;
-        if (run > bestStreak) bestStreak = run;
-      } else {
-        run = 0;
-      }
-    }
-
-    final n = records.length;
+    final streaks = nightStreaks(records, goalMinutes);
+    final recent = nights.reduce((a, b) => a.bedTime.isAfter(b.bedTime) ? a : b);
+    final n = nights.length;
 
     return _Stats(
       nights: n,
       avgQuality: qualitySum / n,
       avgMinutes: minutesSum / n,
       bestMinutes: best,
-      streak: streak,
-      bestStreak: bestStreak,
+      streak: streaks.current,
+      bestStreak: streaks.best,
       avgDeep: deepSum / n,
       avgRem: remSum / n,
-      lastNight: records.first,
+      lastNight: recent,
     );
   }
 }
