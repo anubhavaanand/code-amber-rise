@@ -10,7 +10,7 @@ import 'app.dart';
 import 'models/alarm.dart';
 import 'models/alarm_stats.dart';
 import 'models/sleep_record.dart';
-import 'screens/sleep_tracking_screen.dart';
+import 'screens/night_clock_screen.dart';
 import 'services/alarm_service.dart';
 import 'services/log.dart';
 import 'services/notification_service.dart';
@@ -52,7 +52,7 @@ Future<Isar> bootstrap() async {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       navigatorKey.currentState?.push(
         MaterialPageRoute(
-          builder: (_) => SleepTrackingScreen(isar: isar, autoStart: true),
+          builder: (_) => const NightClockScreen(autoStart: true),
         ),
       );
     });
