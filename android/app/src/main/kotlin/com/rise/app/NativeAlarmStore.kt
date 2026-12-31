@@ -1,6 +1,7 @@
 package com.rise.app
 
 import android.content.Context
+import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
@@ -27,8 +28,13 @@ data class StoredAlarm(
 object NativeAlarmStore {
     private const val PREFS = "native_alarm_store"
 
-    private fun prefs(context: Context) =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    /**
+     * Use device-protected storage so BootReceiver can read the alarm list
+     * after LOCKED_BOOT_COMPLETED, before the user unlocks the device (#201).
+     */
+    private fun prefs(context: Context): SharedPreferences =
+        context.createDeviceProtectedStorageContext()
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun save(context: Context, alarm: StoredAlarm) {
         val all = load(context).toMutableMap()
