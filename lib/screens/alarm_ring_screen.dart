@@ -173,7 +173,43 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
     final missionSeconds = _missionShownAt == null
         ? 0
         : DateTime.now().difference(_missionShownAt!).inSeconds;
+    await _finishAlarm(
+      missionSeconds: missionSeconds,
+      missionAttempts: _missionAttempts + 1,
+    );
+  }
 
+  /// Deliberate dismissal from the mission intro (wrong alarm, holiday) (#83).
+  ///
+  /// Requires an explicit destructive confirmation so it is never accidental;
+  /// cancelling keeps the alarm ringing on the mission intro.
+  Future<void> _handleDismiss() async {
+    final confirmed = await showRiseConfirm(
+      context: context,
+      title: 'Dismiss alarm?',
+      message:
+          "This turns the alarm off without completing the mission. You won't be woken again.",
+      cancelLabel: 'Keep ringing',
+      confirmLabel: 'Dismiss',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    await _finishAlarm(
+      missionSeconds: 0,
+      missionAttempts: _missionAttempts,
+      notes: 'dismissed without mission',
+      successMessage: 'Alarm dismissed',
+    );
+  }
+
+  /// Shared dismissal path: stop the alarm, record the outcome, run the
+  /// wake-up check, re-arm/retire the alarm and reset the snooze cycle.
+  Future<void> _finishAlarm({
+    required int missionSeconds,
+    required int missionAttempts,
+    String? notes,
+    String successMessage = '✅ Alarm dismissed! Stay awake...',
+  }) async {
     // Stop the alarm sound. If the native stop fails the ring screen must stay
     // up rather than dismiss while the alarm keeps playing (#164).
     try {
@@ -199,10 +235,11 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
         alarmId: _alarmId,
         scheduledTime: DateTime.now().subtract(Duration(seconds: missionSeconds)),
         snoozeCount: _snoozeCount,
-        missionAttempts: _missionAttempts + 1,
+        missionAttempts: missionAttempts,
         missionSeconds: missionSeconds,
         dismissed: true,
         missionType: _missionType.name,
+        notes: notes,
       );
     } catch (e) {
       if (mounted) {
@@ -233,8 +270,8 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
     // Show success message
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('✅ Alarm dismissed! Stay awake...'),
+        SnackBar(
+          content: Text(successMessage),
           backgroundColor: AppColors.success,
         ),
       );
@@ -455,6 +492,20 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
                   ),
                 ),
               ],
+
+              // Deliberate dismissal for a wrong alarm or a holiday (#83).
+              // Always available, even after snoozes are used up.
+              const SizedBox(height: 4),
+              TextButton(
+                onPressed: _handleDismiss,
+                child: Text(
+                  'Dismiss alarm',
+                  style: TextStyle(
+                    color: AppColors.onSurfaceVariant,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
             ],
           ),
         ),
