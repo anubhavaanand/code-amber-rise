@@ -2,14 +2,14 @@
 
 Index of the 215 findings from the full-codebase security and bug review (audit date 2026-11-12). Each link points at the issue that holds the evidence, impact, suggested fix and done-when checklist.
 
-> **Status snapshot (2026-12-31):** **207 of 215 closed**, **8 open**. For the live picture use the [open findings filter](https://github.com/anubhavaanand/code-amber-rise/issues?q=is%3Aissue+is%3Aopen) and the issue labels.
+> **Status snapshot (2026-12-31):** **211 of 215 closed**, **4 open**. For the live picture use the [open findings filter](https://github.com/anubhavaanand/code-amber-rise/issues?q=is%3Aissue+is%3Aopen) and the issue labels.
 
 ## Summary
 
 | Severity | Total | Open | Closed |
 |---|---:|---:|---:|
-| `critical` | 14 | 2 | 12 |
-| `high` | 88 | 5 | 83 |
+| `critical` | 14 | 1 | 13 |
+| `high` | 88 | 2 | 86 |
 | `medium` | 62 | 1 | 61 |
 | `low` | 51 | 0 | 51 |
 
@@ -19,12 +19,12 @@ Index of the 215 findings from the full-codebase security and bug review (audit 
 
 | Area | Total | Open | Closed |
 |---|---:|---:|---:|
-| `reliability` | 46 | 1 | 45 |
+| `reliability` | 46 | 0 | 46 |
 | `ui` | 41 | 0 | 41 |
-| `android` | 33 | 4 | 29 |
+| `android` | 33 | 3 | 30 |
 | `data` | 30 | 0 | 30 |
-| `sleep` | 20 | 1 | 19 |
-| `missions` | 19 | 1 | 18 |
+| `sleep` | 20 | 0 | 20 |
+| `missions` | 19 | 0 | 19 |
 | `ci` | 14 | 0 | 14 |
 | `deps` | 11 | 1 | 10 |
 | `performance` | 1 | 0 | 1 |
@@ -34,12 +34,8 @@ Index of the 215 findings from the full-codebase security and bug review (audit 
 | # | Severity | Area | Title |
 |---:|---|---|---|
 | #84 | critical | android | [Release builds are signed with the debug keystore](https://github.com/anubhavaanand/code-amber-rise/issues/84) |
-| #11 | critical | reliability | [Boot rescheduling launches an Activity instead of rescheduling, so alarms are lost after reboot](https://github.com/anubhavaanand/code-amber-rise/issues/11) |
 | #143 | high | android | [Android targetSdk 36 with a debug-signed release and no Play data-safety review](https://github.com/anubhavaanand/code-amber-rise/issues/143) |
-| #201 | high | android | [The boot receiver is not direct-boot aware, so it cannot read the alarm store after an unlocked reboot](https://github.com/anubhavaanand/code-amber-rise/issues/201) |
 | #209 | high | deps | [Isar 3.1.0 is unmaintained and is a long-term platform risk](https://github.com/anubhavaanand/code-amber-rise/issues/209) |
-| #83 | high | missions | [The only way out of the mission intro is Snooze; there is no deliberate dismiss](https://github.com/anubhavaanand/code-amber-rise/issues/83) |
-| #219 | high | sleep | [A tracking session is held only in memory and is lost if the process is killed](https://github.com/anubhavaanand/code-amber-rise/issues/219) |
 | #141 | medium | android | [The Isar database is stored unencrypted](https://github.com/anubhavaanand/code-amber-rise/issues/141) |
 
 ## Every finding
@@ -54,7 +50,7 @@ Severity is shown using the highest severity label on the issue, so each finding
 | [#6](https://github.com/anubhavaanand/code-amber-rise/issues/6) | closed | reliability | Alarm is persisted as enabled before the native alarm is scheduled |
 | [#7](https://github.com/anubhavaanand/code-amber-rise/issues/7) | closed | reliability | One-time alarm is always built with today's date, so a past time fires immediately |
 | [#8](https://github.com/anubhavaanand/code-amber-rise/issues/8) | closed | reliability | Snooze never reschedules the alarm; it only posts a notification whose tap is ignored |
-| [#11](https://github.com/anubhavaanand/code-amber-rise/issues/11) | **open** | reliability | Boot rescheduling launches an Activity instead of rescheduling, so alarms are lost after reboot |
+| [#11](https://github.com/anubhavaanand/code-amber-rise/issues/11) | closed | reliability | Boot rescheduling launches an Activity instead of rescheduling, so alarms are lost after reboot |
 | [#12](https://github.com/anubhavaanand/code-amber-rise/issues/12) | closed | reliability | Cold-start alarm intent is dropped because launchAlarm is invoked before the Dart handler exists |
 | [#18](https://github.com/anubhavaanand/code-amber-rise/issues/18) | closed | missions | Back button escapes the mission while the alarm keeps ringing |
 | [#25](https://github.com/anubhavaanand/code-amber-rise/issues/25) | closed | reliability | Timezone local location is never set, so all zoned notifications are scheduled in UTC |
@@ -103,7 +99,7 @@ Severity is shown using the highest severity label on the issue, so each finding
 | [#73](https://github.com/anubhavaanand/code-amber-rise/issues/73) | closed | missions | Photo mission discards the captured image and never verifies the subject |
 | [#75](https://github.com/anubhavaanand/code-amber-rise/issues/75) | closed | missions | Squat mission uses raw y acceleration against a gravity baseline, which is orientation-dependent |
 | [#77](https://github.com/anubhavaanand/code-amber-rise/issues/77) | closed | missions | Mission completion is not guarded, so it can fire more than once |
-| [#83](https://github.com/anubhavaanand/code-amber-rise/issues/83) | **open** | missions | The only way out of the mission intro is Snooze; there is no deliberate dismiss |
+| [#83](https://github.com/anubhavaanand/code-amber-rise/issues/83) | closed | missions | The only way out of the mission intro is Snooze; there is no deliberate dismiss |
 | [#87](https://github.com/anubhavaanand/code-amber-rise/issues/87) | closed | android | allowBackup is not disabled, so sleep and alarm data can be extracted |
 | [#90](https://github.com/anubhavaanand/code-amber-rise/issues/90) | closed | android | FOREGROUND_SERVICE_HEALTH is declared for a service that is really an accelerometer sampler |
 | [#93](https://github.com/anubhavaanand/code-amber-rise/issues/93) | closed | android | Exported MainActivity accepts attacker-controlled alarm id and difficulty extras |
@@ -150,12 +146,12 @@ Severity is shown using the highest severity label on the issue, so each finding
 | [#198](https://github.com/anubhavaanand/code-amber-rise/issues/198) | closed | sleep | The missing-ratio denominator assumes a full window even at startup |
 | [#199](https://github.com/anubhavaanand/code-amber-rise/issues/199) | closed | sleep | The detector's isSmartWatch parameter is dead |
 | [#200](https://github.com/anubhavaanand/code-amber-rise/issues/200) | closed | data | Twelve alarm fields are written but never read; the premium features are unimplemented |
-| [#201](https://github.com/anubhavaanand/code-amber-rise/issues/201) | **open** | android | The boot receiver is not direct-boot aware, so it cannot read the alarm store after an unlocked reboot |
+| [#201](https://github.com/anubhavaanand/code-amber-rise/issues/201) | closed | android | The boot receiver is not direct-boot aware, so it cannot read the alarm store after an unlocked reboot |
 | [#202](https://github.com/anubhavaanand/code-amber-rise/issues/202) | closed | android | Release builds are not minified or shrunk |
 | [#203](https://github.com/anubhavaanand/code-amber-rise/issues/203) | closed | android | No ABI splits or app bundle configuration |
 | [#209](https://github.com/anubhavaanand/code-amber-rise/issues/209) | **open** | deps | Isar 3.1.0 is unmaintained and is a long-term platform risk |
 | [#210](https://github.com/anubhavaanand/code-amber-rise/issues/210) | closed | deps | flutter_lints 3.x is several majors behind |
-| [#219](https://github.com/anubhavaanand/code-amber-rise/issues/219) | **open** | sleep | A tracking session is held only in memory and is lost if the process is killed |
+| [#219](https://github.com/anubhavaanand/code-amber-rise/issues/219) | closed | sleep | A tracking session is held only in memory and is lost if the process is killed |
 | [#220](https://github.com/anubhavaanand/code-amber-rise/issues/220) | closed | sleep | Auto-detection only starts when the app is backgrounded, so a foreground user is never detected |
 
 ### Medium (62)
