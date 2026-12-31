@@ -433,7 +433,7 @@ class AlarmService {
     )
       ..snoozeCount = snoozeCount
       ..missionAttempts = missionAttempts
-      ..missionSuccessTime = missionSeconds
+      ..missionDurationSeconds = missionSeconds
       ..dismissed = dismissed
       ..missionType = missionType
       ..actualWakeTime = DateTime.now()

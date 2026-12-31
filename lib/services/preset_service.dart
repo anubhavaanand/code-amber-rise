@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' show TimeOfDay;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/persona_preset.dart';
+import 'log.dart';
 import 'notification_service.dart';
 import 'sleep_tracking_service.dart';
 
@@ -97,10 +98,16 @@ class PresetService {
       );
     }
 
-    if (reminderEnabled) {
-      await NotificationService.scheduleBedtimeReminder(bedtime);
-    } else {
-      await NotificationService.cancelBedtimeReminder();
+    try {
+      if (reminderEnabled) {
+        await NotificationService.scheduleBedtimeReminder(bedtime);
+      } else {
+        await NotificationService.cancelBedtimeReminder();
+      }
+    } catch (e) {
+      // Preset settings must still apply if the notification plugin is
+      // unavailable (e.g. a host without the platform channel).
+      logError('Failed to sync bedtime reminder: $e');
     }
   }
 

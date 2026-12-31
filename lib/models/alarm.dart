@@ -6,7 +6,9 @@ part 'alarm.g.dart';
 class Alarm {
   Id id = Isar.autoIncrement;
   
+  @Index()
   late DateTime time;
+  @Index()
   late bool isEnabled;
   late List<int> repeatDays; // 0=Mon, 1=Tue, ..., 6=Sun (empty = one-time)
   
@@ -16,7 +18,6 @@ class Alarm {
   late int missionDifficulty; // 1-5
   late bool wakeUpCheckEnabled;
   late String soundPath;
-  late double volume; // 0.0 - 1.0
   late bool vibrate;
   late String label;
   
@@ -26,7 +27,6 @@ class Alarm {
   // Metadata
   late DateTime createdAt;
   late DateTime? lastTriggered;
-  late int skipCount; // Track how many times user skipped
   
   // ============ PREMIUM FEATURES (ALL FREE!) ============
   
@@ -38,10 +38,6 @@ class Alarm {
   late bool gentleWakeEnabled;
   late int gentleWakeDurationSeconds; // How long to gradually increase volume
   
-  // Challenge Mode - multiple missions required
-  late bool challengeModeEnabled;
-  late List<String> challengeMissions; // List of mission types for challenge
-  
   // Nap Mode
   late bool isNapAlarm;
   late int napDurationMinutes; // 0 = regular alarm, >0 = nap alarm
@@ -51,24 +47,8 @@ class Alarm {
   late int maxSnoozeCount;
   late int currentSnoozeCount;
   
-  // Anti-Dismiss Features
-  late bool mathBeforeSnooze; // Require simple math to snooze
-  late bool noPhoneFlip; // Disable flip-to-snooze
-  late bool captchaRequired; // CAPTCHA before dismiss
-  
-  // Pre-Alarm
-  late bool preAlarmEnabled;
-  late int preAlarmMinutes; // Gentle notification X min before alarm
-  
-  // Weather-based wake
-  late bool weatherAnnouncementEnabled;
-  
   // Motivational Quote
   late bool showMotivationalQuote;
-  
-  // Spotify/Music Integration
-  late String? spotifyPlaylistUri;
-  late bool fadeInMusic;
   
   Alarm();
   
@@ -87,34 +67,22 @@ class Alarm {
       ..missionDifficulty = missionDifficulty
       ..wakeUpCheckEnabled = true
       ..soundPath = 'default'
-      ..volume = 1.0
       ..vibrate = true
       ..label = label
       ..missionData = null
       ..createdAt = DateTime.now()
       ..lastTriggered = null
-      ..skipCount = 0
       // Premium features - ALL FREE!
       ..smartAlarmEnabled = false
       ..smartAlarmWindowMinutes = 30
       ..gentleWakeEnabled = true
       ..gentleWakeDurationSeconds = 60
-      ..challengeModeEnabled = false
-      ..challengeMissions = []
       ..isNapAlarm = false
       ..napDurationMinutes = 0
       ..snoozeDurationMinutes = 5
       ..maxSnoozeCount = 3
       ..currentSnoozeCount = 0
-      ..mathBeforeSnooze = false
-      ..noPhoneFlip = false
-      ..captchaRequired = false
-      ..preAlarmEnabled = false
-      ..preAlarmMinutes = 5
-      ..weatherAnnouncementEnabled = false
-      ..showMotivationalQuote = true
-      ..spotifyPlaylistUri = null
-      ..fadeInMusic = true;
+      ..showMotivationalQuote = true;
   }
   
   // Create a nap alarm
@@ -131,33 +99,21 @@ class Alarm {
       ..missionDifficulty = 1
       ..wakeUpCheckEnabled = false
       ..soundPath = 'gentle'
-      ..volume = 0.7
       ..vibrate = true
       ..label = 'Nap Alarm'
       ..missionData = null
       ..createdAt = DateTime.now()
       ..lastTriggered = null
-      ..skipCount = 0
       ..smartAlarmEnabled = false
       ..smartAlarmWindowMinutes = 5
       ..gentleWakeEnabled = true
       ..gentleWakeDurationSeconds = 30
-      ..challengeModeEnabled = false
-      ..challengeMissions = []
       ..isNapAlarm = true
       ..napDurationMinutes = durationMinutes
       ..snoozeDurationMinutes = 2
       ..maxSnoozeCount = 1
       ..currentSnoozeCount = 0
-      ..mathBeforeSnooze = false
-      ..noPhoneFlip = false
-      ..captchaRequired = false
-      ..preAlarmEnabled = false
-      ..preAlarmMinutes = 0
-      ..weatherAnnouncementEnabled = false
-      ..showMotivationalQuote = false
-      ..spotifyPlaylistUri = null
-      ..fadeInMusic = true;
+      ..showMotivationalQuote = false;
   }
   
   String get timeString {

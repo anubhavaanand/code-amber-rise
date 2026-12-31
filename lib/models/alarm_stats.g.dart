@@ -73,7 +73,21 @@ const AlarmStatsSchema = CollectionSchema(
   deserialize: _alarmStatsDeserialize,
   deserializeProp: _alarmStatsDeserializeProp,
   idName: r'id',
-  indexes: {},
+  indexes: {
+    r'date': IndexSchema(
+      id: -7552997827385218417,
+      name: r'date',
+      unique: false,
+      replace: false,
+      properties: [
+        IndexPropertySchema(
+          name: r'date',
+          type: IndexType.value,
+          caseSensitive: false,
+        )
+      ],
+    )
+  },
   links: {},
   embeddedSchemas: {},
   getId: _alarmStatsGetId,
@@ -109,7 +123,7 @@ void _alarmStatsSerialize(
   writer.writeDateTime(offsets[2], object.date);
   writer.writeBool(offsets[3], object.dismissed);
   writer.writeLong(offsets[4], object.missionAttempts);
-  writer.writeLong(offsets[5], object.missionSuccessTime);
+  writer.writeLong(offsets[5], object.missionDurationSeconds);
   writer.writeString(offsets[6], object.missionType);
   writer.writeString(offsets[7], object.notes);
   writer.writeDateTime(offsets[8], object.scheduledTime);
@@ -129,7 +143,7 @@ AlarmStats _alarmStatsDeserialize(
   object.dismissed = reader.readBool(offsets[3]);
   object.id = id;
   object.missionAttempts = reader.readLong(offsets[4]);
-  object.missionSuccessTime = reader.readLong(offsets[5]);
+  object.missionDurationSeconds = reader.readLong(offsets[5]);
   object.missionType = reader.readString(offsets[6]);
   object.notes = reader.readStringOrNull(offsets[7]);
   object.scheduledTime = reader.readDateTime(offsets[8]);
@@ -186,6 +200,14 @@ extension AlarmStatsQueryWhereSort
   QueryBuilder<AlarmStats, AlarmStats, QAfterWhere> anyId() {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(const IdWhereClause.any());
+    });
+  }
+
+  QueryBuilder<AlarmStats, AlarmStats, QAfterWhere> anyDate() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        const IndexWhereClause.any(indexName: r'date'),
+      );
     });
   }
 }
@@ -252,6 +274,96 @@ extension AlarmStatsQueryWhere
         lower: lowerId,
         includeLower: includeLower,
         upper: upperId,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<AlarmStats, AlarmStats, QAfterWhereClause> dateEqualTo(
+      DateTime date) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.equalTo(
+        indexName: r'date',
+        value: [date],
+      ));
+    });
+  }
+
+  QueryBuilder<AlarmStats, AlarmStats, QAfterWhereClause> dateNotEqualTo(
+      DateTime date) {
+    return QueryBuilder.apply(this, (query) {
+      if (query.whereSort == Sort.asc) {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'date',
+              lower: [],
+              upper: [date],
+              includeUpper: false,
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'date',
+              lower: [date],
+              includeLower: false,
+              upper: [],
+            ));
+      } else {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'date',
+              lower: [date],
+              includeLower: false,
+              upper: [],
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'date',
+              lower: [],
+              upper: [date],
+              includeUpper: false,
+            ));
+      }
+    });
+  }
+
+  QueryBuilder<AlarmStats, AlarmStats, QAfterWhereClause> dateGreaterThan(
+    DateTime date, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'date',
+        lower: [date],
+        includeLower: include,
+        upper: [],
+      ));
+    });
+  }
+
+  QueryBuilder<AlarmStats, AlarmStats, QAfterWhereClause> dateLessThan(
+    DateTime date, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'date',
+        lower: [],
+        upper: [date],
+        includeUpper: include,
+      ));
+    });
+  }
+
+  QueryBuilder<AlarmStats, AlarmStats, QAfterWhereClause> dateBetween(
+    DateTime lowerDate,
+    DateTime upperDate, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'date',
+        lower: [lowerDate],
+        includeLower: includeLower,
+        upper: [upperDate],
         includeUpper: includeUpper,
       ));
     });
@@ -561,7 +673,7 @@ extension AlarmStatsQueryFilter
   }
 
   QueryBuilder<AlarmStats, AlarmStats, QAfterFilterCondition>
-      missionSuccessTimeEqualTo(int value) {
+      missionDurationSecondsEqualTo(int value) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
         property: r'missionSuccessTime',
@@ -571,7 +683,7 @@ extension AlarmStatsQueryFilter
   }
 
   QueryBuilder<AlarmStats, AlarmStats, QAfterFilterCondition>
-      missionSuccessTimeGreaterThan(
+      missionDurationSecondsGreaterThan(
     int value, {
     bool include = false,
   }) {
@@ -585,7 +697,7 @@ extension AlarmStatsQueryFilter
   }
 
   QueryBuilder<AlarmStats, AlarmStats, QAfterFilterCondition>
-      missionSuccessTimeLessThan(
+      missionDurationSecondsLessThan(
     int value, {
     bool include = false,
   }) {
@@ -599,7 +711,7 @@ extension AlarmStatsQueryFilter
   }
 
   QueryBuilder<AlarmStats, AlarmStats, QAfterFilterCondition>
-      missionSuccessTimeBetween(
+      missionDurationSecondsBetween(
     int lower,
     int upper, {
     bool includeLower = true,
@@ -1083,14 +1195,14 @@ extension AlarmStatsQuerySortBy
   }
 
   QueryBuilder<AlarmStats, AlarmStats, QAfterSortBy>
-      sortByMissionSuccessTime() {
+      sortByMissionDurationSeconds() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'missionSuccessTime', Sort.asc);
     });
   }
 
   QueryBuilder<AlarmStats, AlarmStats, QAfterSortBy>
-      sortByMissionSuccessTimeDesc() {
+      sortByMissionDurationSecondsDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'missionSuccessTime', Sort.desc);
     });
@@ -1222,14 +1334,14 @@ extension AlarmStatsQuerySortThenBy
   }
 
   QueryBuilder<AlarmStats, AlarmStats, QAfterSortBy>
-      thenByMissionSuccessTime() {
+      thenByMissionDurationSeconds() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'missionSuccessTime', Sort.asc);
     });
   }
 
   QueryBuilder<AlarmStats, AlarmStats, QAfterSortBy>
-      thenByMissionSuccessTimeDesc() {
+      thenByMissionDurationSecondsDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'missionSuccessTime', Sort.desc);
     });
@@ -1317,7 +1429,7 @@ extension AlarmStatsQueryWhereDistinct
   }
 
   QueryBuilder<AlarmStats, AlarmStats, QDistinct>
-      distinctByMissionSuccessTime() {
+      distinctByMissionDurationSeconds() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'missionSuccessTime');
     });
@@ -1389,7 +1501,8 @@ extension AlarmStatsQueryProperty
     });
   }
 
-  QueryBuilder<AlarmStats, int, QQueryOperations> missionSuccessTimeProperty() {
+  QueryBuilder<AlarmStats, int, QQueryOperations>
+      missionDurationSecondsProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'missionSuccessTime');
     });
@@ -1416,1320 +1529,6 @@ extension AlarmStatsQueryProperty
   QueryBuilder<AlarmStats, int, QQueryOperations> snoozeCountProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'snoozeCount');
-    });
-  }
-}
-
-// coverage:ignore-file
-// ignore_for_file: duplicate_ignore, non_constant_identifier_names, constant_identifier_names, invalid_use_of_protected_member, unnecessary_cast, prefer_const_constructors, lines_longer_than_80_chars, require_trailing_commas, inference_failure_on_function_invocation, unnecessary_parenthesis, unnecessary_raw_strings, unnecessary_null_checks, join_return_with_assignment, prefer_final_locals, avoid_js_rounded_ints, avoid_positional_boolean_parameters, always_specify_types
-
-extension GetAggregatedStatsCollection on Isar {
-  IsarCollection<AggregatedStats> get aggregatedStats => this.collection();
-}
-
-const AggregatedStatsSchema = CollectionSchema(
-  name: r'AggregatedStats',
-  id: -6683531986040337517,
-  properties: {
-    r'avgMissionTime': PropertySchema(
-      id: 0,
-      name: r'avgMissionTime',
-      type: IsarType.double,
-    ),
-    r'avgWakeDelay': PropertySchema(
-      id: 1,
-      name: r'avgWakeDelay',
-      type: IsarType.double,
-    ),
-    r'bestStreak': PropertySchema(
-      id: 2,
-      name: r'bestStreak',
-      type: IsarType.long,
-    ),
-    r'currentStreak': PropertySchema(
-      id: 3,
-      name: r'currentStreak',
-      type: IsarType.long,
-    ),
-    r'missedAlarms': PropertySchema(
-      id: 4,
-      name: r'missedAlarms',
-      type: IsarType.long,
-    ),
-    r'missionTypeUsageJson': PropertySchema(
-      id: 5,
-      name: r'missionTypeUsageJson',
-      type: IsarType.string,
-    ),
-    r'snoozedAlarms': PropertySchema(
-      id: 6,
-      name: r'snoozedAlarms',
-      type: IsarType.long,
-    ),
-    r'totalAlarms': PropertySchema(
-      id: 7,
-      name: r'totalAlarms',
-      type: IsarType.long,
-    ),
-    r'weekStartDate': PropertySchema(
-      id: 8,
-      name: r'weekStartDate',
-      type: IsarType.dateTime,
-    )
-  },
-  estimateSize: _aggregatedStatsEstimateSize,
-  serialize: _aggregatedStatsSerialize,
-  deserialize: _aggregatedStatsDeserialize,
-  deserializeProp: _aggregatedStatsDeserializeProp,
-  idName: r'id',
-  indexes: {},
-  links: {},
-  embeddedSchemas: {},
-  getId: _aggregatedStatsGetId,
-  getLinks: _aggregatedStatsGetLinks,
-  attach: _aggregatedStatsAttach,
-  version: '3.1.0+1',
-);
-
-int _aggregatedStatsEstimateSize(
-  AggregatedStats object,
-  List<int> offsets,
-  Map<Type, List<int>> allOffsets,
-) {
-  var bytesCount = offsets.last;
-  bytesCount += 3 + object.missionTypeUsageJson.length * 3;
-  return bytesCount;
-}
-
-void _aggregatedStatsSerialize(
-  AggregatedStats object,
-  IsarWriter writer,
-  List<int> offsets,
-  Map<Type, List<int>> allOffsets,
-) {
-  writer.writeDouble(offsets[0], object.avgMissionTime);
-  writer.writeDouble(offsets[1], object.avgWakeDelay);
-  writer.writeLong(offsets[2], object.bestStreak);
-  writer.writeLong(offsets[3], object.currentStreak);
-  writer.writeLong(offsets[4], object.missedAlarms);
-  writer.writeString(offsets[5], object.missionTypeUsageJson);
-  writer.writeLong(offsets[6], object.snoozedAlarms);
-  writer.writeLong(offsets[7], object.totalAlarms);
-  writer.writeDateTime(offsets[8], object.weekStartDate);
-}
-
-AggregatedStats _aggregatedStatsDeserialize(
-  Id id,
-  IsarReader reader,
-  List<int> offsets,
-  Map<Type, List<int>> allOffsets,
-) {
-  final object = AggregatedStats();
-  object.avgMissionTime = reader.readDouble(offsets[0]);
-  object.avgWakeDelay = reader.readDouble(offsets[1]);
-  object.bestStreak = reader.readLong(offsets[2]);
-  object.currentStreak = reader.readLong(offsets[3]);
-  object.id = id;
-  object.missedAlarms = reader.readLong(offsets[4]);
-  object.missionTypeUsageJson = reader.readString(offsets[5]);
-  object.snoozedAlarms = reader.readLong(offsets[6]);
-  object.totalAlarms = reader.readLong(offsets[7]);
-  object.weekStartDate = reader.readDateTime(offsets[8]);
-  return object;
-}
-
-P _aggregatedStatsDeserializeProp<P>(
-  IsarReader reader,
-  int propertyId,
-  int offset,
-  Map<Type, List<int>> allOffsets,
-) {
-  switch (propertyId) {
-    case 0:
-      return (reader.readDouble(offset)) as P;
-    case 1:
-      return (reader.readDouble(offset)) as P;
-    case 2:
-      return (reader.readLong(offset)) as P;
-    case 3:
-      return (reader.readLong(offset)) as P;
-    case 4:
-      return (reader.readLong(offset)) as P;
-    case 5:
-      return (reader.readString(offset)) as P;
-    case 6:
-      return (reader.readLong(offset)) as P;
-    case 7:
-      return (reader.readLong(offset)) as P;
-    case 8:
-      return (reader.readDateTime(offset)) as P;
-    default:
-      throw IsarError('Unknown property with id $propertyId');
-  }
-}
-
-Id _aggregatedStatsGetId(AggregatedStats object) {
-  return object.id;
-}
-
-List<IsarLinkBase<dynamic>> _aggregatedStatsGetLinks(AggregatedStats object) {
-  return [];
-}
-
-void _aggregatedStatsAttach(
-    IsarCollection<dynamic> col, Id id, AggregatedStats object) {
-  object.id = id;
-}
-
-extension AggregatedStatsQueryWhereSort
-    on QueryBuilder<AggregatedStats, AggregatedStats, QWhere> {
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterWhere> anyId() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(const IdWhereClause.any());
-    });
-  }
-}
-
-extension AggregatedStatsQueryWhere
-    on QueryBuilder<AggregatedStats, AggregatedStats, QWhereClause> {
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterWhereClause> idEqualTo(
-      Id id) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IdWhereClause.between(
-        lower: id,
-        upper: id,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterWhereClause>
-      idNotEqualTo(Id id) {
-    return QueryBuilder.apply(this, (query) {
-      if (query.whereSort == Sort.asc) {
-        return query
-            .addWhereClause(
-              IdWhereClause.lessThan(upper: id, includeUpper: false),
-            )
-            .addWhereClause(
-              IdWhereClause.greaterThan(lower: id, includeLower: false),
-            );
-      } else {
-        return query
-            .addWhereClause(
-              IdWhereClause.greaterThan(lower: id, includeLower: false),
-            )
-            .addWhereClause(
-              IdWhereClause.lessThan(upper: id, includeUpper: false),
-            );
-      }
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterWhereClause>
-      idGreaterThan(Id id, {bool include = false}) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(
-        IdWhereClause.greaterThan(lower: id, includeLower: include),
-      );
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterWhereClause> idLessThan(
-      Id id,
-      {bool include = false}) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(
-        IdWhereClause.lessThan(upper: id, includeUpper: include),
-      );
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterWhereClause> idBetween(
-    Id lowerId,
-    Id upperId, {
-    bool includeLower = true,
-    bool includeUpper = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IdWhereClause.between(
-        lower: lowerId,
-        includeLower: includeLower,
-        upper: upperId,
-        includeUpper: includeUpper,
-      ));
-    });
-  }
-}
-
-extension AggregatedStatsQueryFilter
-    on QueryBuilder<AggregatedStats, AggregatedStats, QFilterCondition> {
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      avgMissionTimeEqualTo(
-    double value, {
-    double epsilon = Query.epsilon,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'avgMissionTime',
-        value: value,
-        epsilon: epsilon,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      avgMissionTimeGreaterThan(
-    double value, {
-    bool include = false,
-    double epsilon = Query.epsilon,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'avgMissionTime',
-        value: value,
-        epsilon: epsilon,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      avgMissionTimeLessThan(
-    double value, {
-    bool include = false,
-    double epsilon = Query.epsilon,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'avgMissionTime',
-        value: value,
-        epsilon: epsilon,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      avgMissionTimeBetween(
-    double lower,
-    double upper, {
-    bool includeLower = true,
-    bool includeUpper = true,
-    double epsilon = Query.epsilon,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'avgMissionTime',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-        epsilon: epsilon,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      avgWakeDelayEqualTo(
-    double value, {
-    double epsilon = Query.epsilon,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'avgWakeDelay',
-        value: value,
-        epsilon: epsilon,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      avgWakeDelayGreaterThan(
-    double value, {
-    bool include = false,
-    double epsilon = Query.epsilon,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'avgWakeDelay',
-        value: value,
-        epsilon: epsilon,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      avgWakeDelayLessThan(
-    double value, {
-    bool include = false,
-    double epsilon = Query.epsilon,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'avgWakeDelay',
-        value: value,
-        epsilon: epsilon,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      avgWakeDelayBetween(
-    double lower,
-    double upper, {
-    bool includeLower = true,
-    bool includeUpper = true,
-    double epsilon = Query.epsilon,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'avgWakeDelay',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-        epsilon: epsilon,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      bestStreakEqualTo(int value) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'bestStreak',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      bestStreakGreaterThan(
-    int value, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'bestStreak',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      bestStreakLessThan(
-    int value, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'bestStreak',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      bestStreakBetween(
-    int lower,
-    int upper, {
-    bool includeLower = true,
-    bool includeUpper = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'bestStreak',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      currentStreakEqualTo(int value) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'currentStreak',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      currentStreakGreaterThan(
-    int value, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'currentStreak',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      currentStreakLessThan(
-    int value, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'currentStreak',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      currentStreakBetween(
-    int lower,
-    int upper, {
-    bool includeLower = true,
-    bool includeUpper = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'currentStreak',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      idEqualTo(Id value) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'id',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      idGreaterThan(
-    Id value, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'id',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      idLessThan(
-    Id value, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'id',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      idBetween(
-    Id lower,
-    Id upper, {
-    bool includeLower = true,
-    bool includeUpper = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'id',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      missedAlarmsEqualTo(int value) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'missedAlarms',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      missedAlarmsGreaterThan(
-    int value, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'missedAlarms',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      missedAlarmsLessThan(
-    int value, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'missedAlarms',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      missedAlarmsBetween(
-    int lower,
-    int upper, {
-    bool includeLower = true,
-    bool includeUpper = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'missedAlarms',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      missionTypeUsageJsonEqualTo(
-    String value, {
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'missionTypeUsageJson',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      missionTypeUsageJsonGreaterThan(
-    String value, {
-    bool include = false,
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'missionTypeUsageJson',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      missionTypeUsageJsonLessThan(
-    String value, {
-    bool include = false,
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'missionTypeUsageJson',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      missionTypeUsageJsonBetween(
-    String lower,
-    String upper, {
-    bool includeLower = true,
-    bool includeUpper = true,
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'missionTypeUsageJson',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      missionTypeUsageJsonStartsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.startsWith(
-        property: r'missionTypeUsageJson',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      missionTypeUsageJsonEndsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.endsWith(
-        property: r'missionTypeUsageJson',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      missionTypeUsageJsonContains(String value, {bool caseSensitive = true}) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.contains(
-        property: r'missionTypeUsageJson',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      missionTypeUsageJsonMatches(String pattern, {bool caseSensitive = true}) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.matches(
-        property: r'missionTypeUsageJson',
-        wildcard: pattern,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      missionTypeUsageJsonIsEmpty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'missionTypeUsageJson',
-        value: '',
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      missionTypeUsageJsonIsNotEmpty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        property: r'missionTypeUsageJson',
-        value: '',
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      snoozedAlarmsEqualTo(int value) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'snoozedAlarms',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      snoozedAlarmsGreaterThan(
-    int value, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'snoozedAlarms',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      snoozedAlarmsLessThan(
-    int value, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'snoozedAlarms',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      snoozedAlarmsBetween(
-    int lower,
-    int upper, {
-    bool includeLower = true,
-    bool includeUpper = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'snoozedAlarms',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      totalAlarmsEqualTo(int value) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'totalAlarms',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      totalAlarmsGreaterThan(
-    int value, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'totalAlarms',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      totalAlarmsLessThan(
-    int value, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'totalAlarms',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      totalAlarmsBetween(
-    int lower,
-    int upper, {
-    bool includeLower = true,
-    bool includeUpper = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'totalAlarms',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      weekStartDateEqualTo(DateTime value) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'weekStartDate',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      weekStartDateGreaterThan(
-    DateTime value, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'weekStartDate',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      weekStartDateLessThan(
-    DateTime value, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'weekStartDate',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterFilterCondition>
-      weekStartDateBetween(
-    DateTime lower,
-    DateTime upper, {
-    bool includeLower = true,
-    bool includeUpper = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'weekStartDate',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
-    });
-  }
-}
-
-extension AggregatedStatsQueryObject
-    on QueryBuilder<AggregatedStats, AggregatedStats, QFilterCondition> {}
-
-extension AggregatedStatsQueryLinks
-    on QueryBuilder<AggregatedStats, AggregatedStats, QFilterCondition> {}
-
-extension AggregatedStatsQuerySortBy
-    on QueryBuilder<AggregatedStats, AggregatedStats, QSortBy> {
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      sortByAvgMissionTime() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'avgMissionTime', Sort.asc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      sortByAvgMissionTimeDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'avgMissionTime', Sort.desc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      sortByAvgWakeDelay() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'avgWakeDelay', Sort.asc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      sortByAvgWakeDelayDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'avgWakeDelay', Sort.desc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      sortByBestStreak() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'bestStreak', Sort.asc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      sortByBestStreakDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'bestStreak', Sort.desc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      sortByCurrentStreak() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'currentStreak', Sort.asc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      sortByCurrentStreakDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'currentStreak', Sort.desc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      sortByMissedAlarms() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'missedAlarms', Sort.asc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      sortByMissedAlarmsDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'missedAlarms', Sort.desc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      sortByMissionTypeUsageJson() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'missionTypeUsageJson', Sort.asc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      sortByMissionTypeUsageJsonDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'missionTypeUsageJson', Sort.desc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      sortBySnoozedAlarms() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'snoozedAlarms', Sort.asc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      sortBySnoozedAlarmsDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'snoozedAlarms', Sort.desc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      sortByTotalAlarms() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'totalAlarms', Sort.asc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      sortByTotalAlarmsDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'totalAlarms', Sort.desc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      sortByWeekStartDate() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'weekStartDate', Sort.asc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      sortByWeekStartDateDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'weekStartDate', Sort.desc);
-    });
-  }
-}
-
-extension AggregatedStatsQuerySortThenBy
-    on QueryBuilder<AggregatedStats, AggregatedStats, QSortThenBy> {
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      thenByAvgMissionTime() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'avgMissionTime', Sort.asc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      thenByAvgMissionTimeDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'avgMissionTime', Sort.desc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      thenByAvgWakeDelay() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'avgWakeDelay', Sort.asc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      thenByAvgWakeDelayDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'avgWakeDelay', Sort.desc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      thenByBestStreak() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'bestStreak', Sort.asc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      thenByBestStreakDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'bestStreak', Sort.desc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      thenByCurrentStreak() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'currentStreak', Sort.asc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      thenByCurrentStreakDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'currentStreak', Sort.desc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy> thenById() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'id', Sort.asc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy> thenByIdDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'id', Sort.desc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      thenByMissedAlarms() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'missedAlarms', Sort.asc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      thenByMissedAlarmsDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'missedAlarms', Sort.desc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      thenByMissionTypeUsageJson() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'missionTypeUsageJson', Sort.asc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      thenByMissionTypeUsageJsonDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'missionTypeUsageJson', Sort.desc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      thenBySnoozedAlarms() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'snoozedAlarms', Sort.asc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      thenBySnoozedAlarmsDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'snoozedAlarms', Sort.desc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      thenByTotalAlarms() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'totalAlarms', Sort.asc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      thenByTotalAlarmsDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'totalAlarms', Sort.desc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      thenByWeekStartDate() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'weekStartDate', Sort.asc);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QAfterSortBy>
-      thenByWeekStartDateDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'weekStartDate', Sort.desc);
-    });
-  }
-}
-
-extension AggregatedStatsQueryWhereDistinct
-    on QueryBuilder<AggregatedStats, AggregatedStats, QDistinct> {
-  QueryBuilder<AggregatedStats, AggregatedStats, QDistinct>
-      distinctByAvgMissionTime() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'avgMissionTime');
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QDistinct>
-      distinctByAvgWakeDelay() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'avgWakeDelay');
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QDistinct>
-      distinctByBestStreak() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'bestStreak');
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QDistinct>
-      distinctByCurrentStreak() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'currentStreak');
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QDistinct>
-      distinctByMissedAlarms() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'missedAlarms');
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QDistinct>
-      distinctByMissionTypeUsageJson({bool caseSensitive = true}) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'missionTypeUsageJson',
-          caseSensitive: caseSensitive);
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QDistinct>
-      distinctBySnoozedAlarms() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'snoozedAlarms');
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QDistinct>
-      distinctByTotalAlarms() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'totalAlarms');
-    });
-  }
-
-  QueryBuilder<AggregatedStats, AggregatedStats, QDistinct>
-      distinctByWeekStartDate() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'weekStartDate');
-    });
-  }
-}
-
-extension AggregatedStatsQueryProperty
-    on QueryBuilder<AggregatedStats, AggregatedStats, QQueryProperty> {
-  QueryBuilder<AggregatedStats, int, QQueryOperations> idProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'id');
-    });
-  }
-
-  QueryBuilder<AggregatedStats, double, QQueryOperations>
-      avgMissionTimeProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'avgMissionTime');
-    });
-  }
-
-  QueryBuilder<AggregatedStats, double, QQueryOperations>
-      avgWakeDelayProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'avgWakeDelay');
-    });
-  }
-
-  QueryBuilder<AggregatedStats, int, QQueryOperations> bestStreakProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'bestStreak');
-    });
-  }
-
-  QueryBuilder<AggregatedStats, int, QQueryOperations> currentStreakProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'currentStreak');
-    });
-  }
-
-  QueryBuilder<AggregatedStats, int, QQueryOperations> missedAlarmsProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'missedAlarms');
-    });
-  }
-
-  QueryBuilder<AggregatedStats, String, QQueryOperations>
-      missionTypeUsageJsonProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'missionTypeUsageJson');
-    });
-  }
-
-  QueryBuilder<AggregatedStats, int, QQueryOperations> snoozedAlarmsProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'snoozedAlarms');
-    });
-  }
-
-  QueryBuilder<AggregatedStats, int, QQueryOperations> totalAlarmsProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'totalAlarms');
-    });
-  }
-
-  QueryBuilder<AggregatedStats, DateTime, QQueryOperations>
-      weekStartDateProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'weekStartDate');
     });
   }
 }

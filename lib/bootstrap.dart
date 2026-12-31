@@ -74,7 +74,6 @@ Future<Isar> _openIsar(String directory) async {
     AlarmSchema,
     SleepRecordSchema,
     AlarmStatsSchema,
-    AggregatedStatsSchema,
   ];
   try {
     return await Isar.open(schemas, directory: directory);

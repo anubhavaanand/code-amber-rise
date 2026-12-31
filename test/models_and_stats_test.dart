@@ -4,6 +4,14 @@ import 'package:rise/models/alarm_stats.dart';
 import 'package:rise/models/sleep_record.dart';
 
 void main() {
+  group('Isar indexes (#161)', () {
+    test('queried alarm and sleep fields have Isar indexes', () {
+      expect(AlarmSchema.indexes.keys, containsAll(['time', 'isEnabled']));
+      expect(SleepRecordSchema.indexes.keys, contains('bedTime'));
+      expect(AlarmStatsSchema.indexes.keys, contains('date'));
+    });
+  });
+
   group('Alarm.create factory defaults', () {
     test('sets every field to a sane default', () {
       final alarm = Alarm.create(
@@ -21,31 +29,19 @@ void main() {
       expect(alarm.repeatDays, isEmpty);
       expect(alarm.wakeUpCheckEnabled, true);
       expect(alarm.soundPath, 'default');
-      expect(alarm.volume, 1.0);
       expect(alarm.vibrate, true);
       expect(alarm.missionData, isNull);
       expect(alarm.lastTriggered, isNull);
-      expect(alarm.skipCount, 0);
       expect(alarm.smartAlarmEnabled, false);
       expect(alarm.smartAlarmWindowMinutes, 30);
       expect(alarm.gentleWakeEnabled, true);
       expect(alarm.gentleWakeDurationSeconds, 60);
-      expect(alarm.challengeModeEnabled, false);
-      expect(alarm.challengeMissions, isEmpty);
       expect(alarm.isNapAlarm, false);
       expect(alarm.napDurationMinutes, 0);
       expect(alarm.snoozeDurationMinutes, 5);
       expect(alarm.maxSnoozeCount, 3);
       expect(alarm.currentSnoozeCount, 0);
-      expect(alarm.mathBeforeSnooze, false);
-      expect(alarm.noPhoneFlip, false);
-      expect(alarm.captchaRequired, false);
-      expect(alarm.preAlarmEnabled, false);
-      expect(alarm.preAlarmMinutes, 5);
-      expect(alarm.weatherAnnouncementEnabled, false);
       expect(alarm.showMotivationalQuote, true);
-      expect(alarm.spotifyPlaylistUri, isNull);
-      expect(alarm.fadeInMusic, true);
     });
 
     test('uses default label and difficulty when omitted', () {
@@ -69,14 +65,12 @@ void main() {
       expect(alarm.missionDifficulty, 1);
       expect(alarm.wakeUpCheckEnabled, false);
       expect(alarm.soundPath, 'gentle');
-      expect(alarm.volume, 0.7);
       expect(alarm.label, 'Nap Alarm');
       expect(alarm.snoozeDurationMinutes, 2);
       expect(alarm.maxSnoozeCount, 1);
       expect(alarm.currentSnoozeCount, 0);
       expect(alarm.smartAlarmWindowMinutes, 5);
       expect(alarm.showMotivationalQuote, false);
-      expect(alarm.preAlarmMinutes, 0);
     });
 
     test('time is now plus duration', () {
@@ -318,7 +312,10 @@ void main() {
       expect(stats.actualWakeTime, isNull);
       expect(stats.snoozeCount, 0);
       expect(stats.missionAttempts, 0);
-      expect(stats.missionSuccessTime, 0);
+      // #157: renamed from missionSuccessTime but persisted under the old Isar
+      // property name so existing rows survive (@Name('missionSuccessTime')).
+      expect(stats.missionDurationSeconds, 0);
+      expect(AlarmStatsSchema.properties[r'missionSuccessTime'] != null, isTrue);
       expect(stats.dismissed, false);
       expect(stats.missionType, '');
       expect(stats.notes, isNull);
@@ -348,51 +345,6 @@ void main() {
         scheduledTime: DateTime(2026, 3, 10, 7, 0),
       )..actualWakeTime = DateTime(2026, 3, 10, 6, 45);
       expect(stats.wakeDelay, 0);
-    });
-  });
-
-  group('AggregatedStats.forWeek factory', () {
-    test('sets defaults', () {
-      final stats = AggregatedStats.forWeek(DateTime(2026, 3, 9));
-      expect(stats.weekStartDate, DateTime(2026, 3, 9));
-      expect(stats.totalAlarms, 0);
-      expect(stats.missedAlarms, 0);
-      expect(stats.snoozedAlarms, 0);
-      expect(stats.avgWakeDelay, 0);
-      expect(stats.avgMissionTime, 0);
-      expect(stats.bestStreak, 0);
-      expect(stats.currentStreak, 0);
-      expect(stats.missionTypeUsageJson, '{}');
-    });
-  });
-
-  group('AggregatedStats.successRate', () {
-    test('is zero with no alarms', () {
-      final stats = AggregatedStats.forWeek(DateTime(2026, 3, 9));
-      expect(stats.successRate, 0);
-    });
-
-    test('is 100 with no misses', () {
-      final stats = AggregatedStats.forWeek(DateTime(2026, 3, 9))
-        ..totalAlarms = 10
-        ..missedAlarms = 0;
-      expect(stats.successRate, 100);
-    });
-
-    test('is proportional with misses', () {
-      final stats = AggregatedStats.forWeek(DateTime(2026, 3, 9))
-        ..totalAlarms = 10
-        ..missedAlarms = 3;
-      expect(stats.successRate, 70);
-    });
-  });
-
-  group('AggregatedStats.successRateString', () {
-    test('formats to one decimal with percent sign', () {
-      final stats = AggregatedStats.forWeek(DateTime(2026, 3, 9))
-        ..totalAlarms = 3
-        ..missedAlarms = 1;
-      expect(stats.successRateString, '66.7%');
     });
   });
 

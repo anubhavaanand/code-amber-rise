@@ -75,7 +75,7 @@ void main() {
 
     final isar = (await tester.runAsync(
       () => Isar.open(
-        [AlarmSchema, SleepRecordSchema, AlarmStatsSchema, AggregatedStatsSchema],
+        [AlarmSchema, SleepRecordSchema, AlarmStatsSchema],
         directory: tempDir.path,
         name: 'rise_startup_gate',
       ),
