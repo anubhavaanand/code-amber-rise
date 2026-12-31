@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/alarm.dart';
 import '../models/alarm_stats.dart';
 import 'log.dart';
+import 'notification_service.dart';
 
 class AlarmService {
   static const MethodChannel _channel = MethodChannel('com.rise.app.alarm');
@@ -132,6 +133,7 @@ class AlarmService {
   static Future<bool> cancelAlarm(int alarmId) async {
     try {
       await _channel.invokeMethod('cancelAlarm', {'alarmId': alarmId});
+      await NotificationService.cancelAllForAlarm(alarmId);
       logDebug('🔕 Alarm $alarmId cancelled');
       return true;
     } catch (e) {
