@@ -26,6 +26,22 @@ enum Friction {
     }
     return Friction.normal;
   }
+
+  /// Adjusts a base mission difficulty (1-5) for this friction level (#122).
+  ///
+  /// Low makes missions one step easier, normal leaves them unchanged, and
+  /// high makes them one step harder. The result is clamped to 1..5 so the
+  /// missions keep receiving a valid difficulty.
+  int adjustDifficulty(int baseDifficulty) {
+    switch (this) {
+      case Friction.low:
+        return (baseDifficulty - 1).clamp(1, 5);
+      case Friction.normal:
+        return baseDifficulty.clamp(1, 5);
+      case Friction.high:
+        return (baseDifficulty + 1).clamp(1, 5);
+    }
+  }
 }
 
 /// A persona preset.
