@@ -147,6 +147,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (!confirmed || !mounted) return;
     await PresetService.applyPreset(selected);
+    // Same as onboarding: the preset must reach the running services (#121).
+    await PresetService.refreshRunningServices();
     await _load();
   }
 
