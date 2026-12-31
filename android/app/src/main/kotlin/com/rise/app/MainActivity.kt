@@ -29,6 +29,7 @@ class MainActivity : FlutterActivity() {
                     val gentleDurationMs = call.argument<Int>("gentleDurationMs") ?: 0
                     val smartAlarmEnabled = call.argument<Boolean>("smartAlarmEnabled") ?: false
                     val smartAlarmWindowMinutes = call.argument<Int>("smartAlarmWindowMinutes") ?: 0
+                    val repeatDays = call.argument<List<Int>>("repeatDays") ?: emptyList()
 
                     if (alarmId != null && triggerTime != null && missionType != null && difficulty != null) {
                         // Report whether the OS actually armed the alarm so Dart
@@ -42,7 +43,8 @@ class MainActivity : FlutterActivity() {
                             gentleEnabled = gentleEnabled,
                             gentleDurationMs = gentleDurationMs,
                             smartAlarmEnabled = smartAlarmEnabled,
-                            smartAlarmWindowMinutes = smartAlarmWindowMinutes
+                            smartAlarmWindowMinutes = smartAlarmWindowMinutes,
+                            repeatDays = repeatDays
                         )
                         result.success(scheduled)
                     } else {
@@ -182,16 +184,9 @@ class MainActivity : FlutterActivity() {
     private fun handleIntent(intent: Intent?, coldStart: Boolean) {
         // Alarm data is never read from launch intent extras: MainActivity is
         // exported as the launcher, so any app could inject a route/alarmId/
-        // difficulty (#93). AlarmRingActivity and BootReceiver are in this
-        // process and hand over through InternalLaunch instead.
-        if (InternalLaunch.rescheduleRequested) {
-            InternalLaunch.rescheduleRequested = false
-            flutterEngine?.dartExecutor?.binaryMessenger?.let { messenger ->
-                MethodChannel(messenger, CHANNEL).invokeMethod("rescheduleAlarms", null)
-            }
-            return
-        }
-
+        // difficulty (#93). AlarmRingActivity is in this process and hands
+        // over through InternalLaunch instead. Boot rescheduling is native
+        // and never launches this Activity (#11).
         val alarmData = InternalLaunch.alarmData ?: return
         InternalLaunch.alarmData = null
 
@@ -211,16 +206,13 @@ class MainActivity : FlutterActivity() {
 }
 
 /**
- * In-process hand-off from AlarmRingActivity / BootReceiver to MainActivity.
- * Only code inside the app process can set these, unlike intent extras on an
+ * In-process hand-off from AlarmRingActivity to MainActivity.
+ * Only code inside the app process can set this, unlike intent extras on an
  * exported activity (#93).
  */
 object InternalLaunch {
     @Volatile
     var alarmData: Map<String, Any?>? = null
-
-    @Volatile
-    var rescheduleRequested: Boolean = false
 
     fun setAlarm(
         alarmId: Int,

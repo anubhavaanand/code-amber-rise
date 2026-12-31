@@ -149,7 +149,8 @@ object AlarmScheduler {
         gentleEnabled: Boolean = false,
         gentleDurationMs: Int = 0,
         smartAlarmEnabled: Boolean = false,
-        smartAlarmWindowMinutes: Int = 0
+        smartAlarmWindowMinutes: Int = 0,
+        repeatDays: List<Int> = emptyList()
     ): Boolean {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
@@ -188,7 +189,24 @@ object AlarmScheduler {
         // Use setAlarmClock() - this is THE ONLY method that guarantees
         // device wake from deep Doze mode
         alarmManager.setAlarmClock(alarmClockInfo, pendingIntent)
-        
+
+        // Persist natively so BootReceiver can re-arm after a reboot without
+        // opening Flutter or Isar (#11).
+        NativeAlarmStore.save(
+            context,
+            StoredAlarm(
+                alarmId = alarmId,
+                triggerTime = triggerTime,
+                missionType = missionType,
+                difficulty = difficulty,
+                gentleEnabled = gentleEnabled,
+                gentleDurationMs = gentleDurationMs,
+                smartAlarmEnabled = smartAlarmEnabled,
+                smartAlarmWindowMinutes = smartAlarmWindowMinutes,
+                repeatDays = repeatDays,
+            )
+        )
+
         Log.d(TAG, "Alarm #$alarmId scheduled for ${java.util.Date(triggerTime)}")
 
         // A smart alarm needs the accelerometer running before the alarm is
@@ -278,6 +296,9 @@ object AlarmScheduler {
         
         alarmManager.cancel(pendingIntent)
         pendingIntent.cancel()
+
+        // A cancelled alarm must not come back after the next reboot (#11).
+        NativeAlarmStore.remove(context, alarmId)
 
         // The tracking-start alarm is a separate PendingIntent; leaving it
         // behind would start the sensor service for a cancelled alarm.
