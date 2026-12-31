@@ -44,6 +44,8 @@ class AlarmService : Service() {
     // permanently (#16).
     private var originalVolume: Int? = null
     private var rampThread: android.os.HandlerThread? = null
+    private var pendingGentleEnabled = false
+    private var pendingGentleDurationMs = 0
     
     override fun onCreate() {
         super.onCreate()
@@ -98,12 +100,14 @@ class AlarmService : Service() {
         
         isRinging = true
         
-        // Start alarm sound before the ramp, which drives the MediaPlayer gain
+        // Start alarm sound asynchronously; the gentle ramp begins once the
+        // player is prepared and playing (#167).
+        pendingGentleEnabled = gentleEnabled
+        pendingGentleDurationMs = gentleDurationMs
         startAlarmSound()
         
         // Set volume to maximum, then apply the gentle gain ramp on top
         setMaxVolume()
-        startGradualVolumeIncrease(gentleEnabled, gentleDurationMs)
         
         // Start vibration
         startVibration()
@@ -265,37 +269,60 @@ class AlarmService : Service() {
         getSharedPreferences("rise_alarm_service", Context.MODE_PRIVATE)
     
     /**
-     * Start playing alarm sound
+     * Start playing alarm sound.
+     *
+     * Preparation is asynchronous so a slow/cold media source cannot block the
+     * service main thread and delay startForeground/ANR at alarm time (#167).
      */
     private fun startAlarmSound() {
+        val player = MediaPlayer()
+        mediaPlayer = player
         try {
             // Get default alarm sound
             val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            
-            mediaPlayer = MediaPlayer().apply {
-                setDataSource(applicationContext, alarmUri)
-                
-                // Configure audio attributes for alarm
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
-                
-                // Loop indefinitely
-                isLooping = true
-                
-                // Prepare and start
-                prepare()
-                start()
+
+            player.setDataSource(applicationContext, alarmUri)
+
+            // Configure audio attributes for alarm
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+
+            // Loop indefinitely
+            player.isLooping = true
+
+            player.setOnPreparedListener { prepared ->
+                if (mediaPlayer !== prepared || !isRinging) return@setOnPreparedListener
+                try {
+                    prepared.start()
+                    startGradualVolumeIncrease(
+                        pendingGentleEnabled,
+                        pendingGentleDurationMs,
+                    )
+                    Log.d(TAG, "Alarm sound started")
+                } catch (e: IllegalStateException) {
+                    Log.e(TAG, "Error starting prepared alarm sound", e)
+                }
             }
-            
-            Log.d(TAG, "Alarm sound started")
-            
+            player.setOnErrorListener { _, what, extra ->
+                Log.e(TAG, "MediaPlayer error what=$what extra=$extra")
+                true
+            }
+
+            // Prepare off the main thread; onPrepared starts playback.
+            player.prepareAsync()
+
         } catch (e: Exception) {
             Log.e(TAG, "Error starting alarm sound", e)
+            if (mediaPlayer === player) mediaPlayer = null
+            try {
+                player.release()
+            } catch (_: Exception) {
+            }
         }
     }
     
