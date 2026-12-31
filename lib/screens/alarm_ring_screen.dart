@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/alarm.dart';
 import '../models/alarm_stats.dart';
+import '../models/persona_preset.dart';
 import '../missions/math_mission.dart';
 import '../missions/shake_mission.dart';
 import '../missions/memory_mission.dart';
@@ -14,6 +15,7 @@ import '../missions/photo_mission.dart';
 import '../missions/walking_mission.dart';
 import '../missions/squat_mission.dart';
 import '../services/alarm_service.dart';
+import '../services/preset_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/rise_ui.dart';
 
@@ -29,7 +31,16 @@ class AlarmRingScreen extends StatefulWidget {
 class _AlarmRingScreenState extends State<AlarmRingScreen> {
   late int _alarmId;
   late MissionType _missionType;
+
+  /// The alarm's own difficulty, before the morning friction dial is applied.
+  late int _baseDifficulty;
+
+  /// The effective difficulty for this ring, adjusted by [Friction] (#122).
   late int _difficulty;
+
+  /// True once the friction dial has loaded, so starting the mission cannot
+  /// race the async load and use the wrong difficulty (#122).
+  bool _configLoaded = false;
 
   /// The occurrence that rang. For a smart alarm this can be before the
   /// nominal time, so re-arming skips this occurrence rather than the clock.
@@ -65,7 +76,8 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
     
     _alarmId = args?['alarmId'] ?? 0;
     _missionType = _parseMissionType(args?['missionType'] ?? 'math');
-    _difficulty = args?['difficulty'] ?? 3;
+    _baseDifficulty = (args?['difficulty'] as int? ?? 3).clamp(1, 5);
+    _difficulty = _baseDifficulty;
     final scheduledMs = args?['scheduledTime'];
     if (scheduledMs is int && scheduledMs > 0) {
       _firedAt = DateTime.fromMillisecondsSinceEpoch(scheduledMs);
@@ -75,6 +87,7 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive);
 
     _loadAlarmConfig();
+    _applyFriction();
   }
 
   /// Read the per-alarm snooze settings (and any already-spent snoozes) so
@@ -90,6 +103,36 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
       _showMotivationalQuote = alarm.showMotivationalQuote;
       // Shown on the mission intro when the alarm asks for one (#49).
       _quote = _showMotivationalQuote ? MotivationalQuotes.getRandomQuote() : null;
+    });
+  }
+
+  /// Apply the persisted morning friction to this ring's difficulty (#122).
+  ///
+  /// The friction dial scales the ringing difficulty only; the alarm's stored
+  /// base difficulty is never mutated. Falls back to normal if the settings
+  /// store is unavailable.
+  Future<void> _applyFriction() async {
+    Friction friction;
+    try {
+      friction = await PresetService.friction();
+    } catch (_) {
+      friction = Friction.normal;
+    }
+    if (!mounted) return;
+    setState(() {
+      _difficulty = friction.adjustDifficulty(_baseDifficulty);
+      _configLoaded = true;
+    });
+  }
+
+  /// Start the mission, waiting for the friction dial if it has not loaded.
+  Future<void> _startMission() async {
+    if (!_configLoaded) await _applyFriction();
+    if (!mounted) return;
+    setState(() {
+      _missionStarted = true;
+      // Starting the mission is the reference instant for missionSuccessTime (#19).
+      _missionShownAt = DateTime.now();
     });
   }
   
@@ -376,14 +419,7 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () {
-                    setState(() {
-                      _missionStarted = true;
-                      // Starting the mission is the reference instant for
-                      // missionSuccessTime (#19).
-                      _missionShownAt = DateTime.now();
-                    });
-                  },
+                  onPressed: _startMission,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: AppColors.background,

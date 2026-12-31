@@ -18,6 +18,7 @@ import 'package:rise/models/alarm.dart';
 import 'package:rise/models/alarm_stats.dart';
 import 'package:rise/screens/alarm_ring_screen.dart';
 import 'package:rise/services/alarm_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 String? _isarLib() {
   final env = Platform.environment['ISAR_LIB'];
@@ -115,6 +116,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
+    SharedPreferences.setMockInitialValues({});
     const channel = MethodChannel('com.rise.app.alarm');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async => true);
