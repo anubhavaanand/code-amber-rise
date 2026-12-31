@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rise/models/sleep_record.dart';
 import 'package:rise/services/sleep_phase_detector.dart';
 
 /// Tests for the port of Sleep as Android's `DeepSleepDetectorV8`.
@@ -17,7 +18,7 @@ void main() {
           reason: 'point $i should still be unknown',
         );
       }
-      expect(detector.addSample(9.8), SleepPhase.deepSleep);
+      expect(detector.addSample(9.8), SleepPhase.deep);
     });
 
     test('reports deep sleep while the phone is completely still', () {
@@ -28,7 +29,7 @@ void main() {
         phase = detector.addSample(9.8);
       }
 
-      expect(phase, SleepPhase.deepSleep);
+      expect(phase, SleepPhase.deep);
     });
 
     test('reports light sleep when movement occurs every 6th point', () {
@@ -43,7 +44,7 @@ void main() {
         phase = detector.addSample(magnitude);
       }
 
-      expect(phase, SleepPhase.lightSleep);
+      expect(phase, SleepPhase.light);
     });
 
     test('a single missing sample does not change the phase', () {
@@ -52,10 +53,10 @@ void main() {
       for (var i = 0; i < 60; i++) {
         detector.addSample(9.8);
       }
-      expect(detector.phase, SleepPhase.deepSleep);
+      expect(detector.phase, SleepPhase.deep);
 
       // A negative magnitude marks a missing sample.
-      expect(detector.addSample(-1.0), SleepPhase.deepSleep);
+      expect(detector.addSample(-1.0), SleepPhase.deep);
     });
 
     test('resets to unknown when more than 90% of the window is missing', () {
@@ -64,7 +65,7 @@ void main() {
       for (var i = 0; i < 60; i++) {
         detector.addSample(9.8);
       }
-      expect(detector.phase, SleepPhase.deepSleep);
+      expect(detector.phase, SleepPhase.deep);
 
       // 30 missing samples in a row - the 5 minute missing ratio reaches 1.0,
       // which is above the 0.9 threshold, so the detector resets.
@@ -89,7 +90,7 @@ void main() {
         for (var i = 0; i < 300; i++) {
           final magnitude = (i % 30 == 29) ? 17.8 : 9.8;
           detector.addSample(magnitude);
-          if (detector.phase == SleepPhase.lightSleep) count++;
+          if (detector.phase == SleepPhase.light) count++;
         }
         return count;
       }
@@ -100,6 +101,34 @@ void main() {
 
       expect(lightSleepPoints(responsive), greaterThan(0));
       expect(lightSleepPoints(strict), 0);
+    });
+  });
+
+  warmUpTests();
+}
+
+/// Warm-up regression for #64: before the scaling maximum has a spread, the
+/// classifier must still report movement instead of reporting deep sleep.
+void warmUpTests() {
+  group('warm-up (#64)', () {
+    test('reports light sleep for movement during warm-up', () {
+      final detector = SleepPhaseDetector();
+      SleepPhase? phase;
+      for (var i = 0; i < 30; i++) {
+        // Large movement every 4th point, while the scaling window is still
+        // filling up and the normalized maximum stays small.
+        phase = detector.addSample(i % 4 == 3 ? 21.8 : 9.8);
+      }
+      expect(phase, SleepPhase.light);
+    });
+
+    test('still reports deep sleep for a perfectly still phone', () {
+      final detector = SleepPhaseDetector();
+      SleepPhase? phase;
+      for (var i = 0; i < 30; i++) {
+        phase = detector.addSample(9.8);
+      }
+      expect(phase, SleepPhase.deep);
     });
   });
 }

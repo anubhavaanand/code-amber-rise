@@ -194,7 +194,6 @@ class _Stats {
     required this.streak,
     required this.bestStreak,
     required this.avgDeep,
-    required this.avgRem,
     required this.lastNight,
   });
 
@@ -205,7 +204,6 @@ class _Stats {
   final int streak;
   final int bestStreak;
   final double avgDeep;
-  final double avgRem;
   final SleepRecord? lastNight;
 
   factory _Stats.from(List<SleepRecord> records, double goalHours) {
@@ -221,7 +219,6 @@ class _Stats {
         streak: 0,
         bestStreak: 0,
         avgDeep: 0,
-        avgRem: 0,
         lastNight: null,
       );
     }
@@ -231,7 +228,6 @@ class _Stats {
     var qualitySum = 0.0;
     var minutesSum = 0.0;
     var deepSum = 0.0;
-    var remSum = 0.0;
     var best = 0;
 
     for (final r in nights) {
@@ -239,7 +235,6 @@ class _Stats {
       final m = r.totalSleepMinutes;
       minutesSum += m;
       deepSum += r.deepSleepMinutes;
-      remSum += r.remSleepMinutes;
       if (m > best) best = m;
     }
 
@@ -255,7 +250,6 @@ class _Stats {
       streak: streaks.current,
       bestStreak: streaks.best,
       avgDeep: deepSum / n,
-      avgRem: remSum / n,
       lastNight: recent,
     );
   }
@@ -469,7 +463,6 @@ class _AveragesCard extends StatelessWidget {
     }
 
     final deepPct = stats.avgMinutes > 0 ? stats.avgDeep / stats.avgMinutes : 0;
-    final remPct = stats.avgMinutes > 0 ? stats.avgRem / stats.avgMinutes : 0;
 
     return Card(
       child: Padding(
@@ -478,7 +471,7 @@ class _AveragesCard extends StatelessWidget {
           children: [
             _Row(label: 'Best night', value: _fmt(stats.bestMinutes)),
             _Row(label: 'Average deep', value: '${(deepPct * 100).round()}%'),
-            _Row(label: 'Average REM', value: '${(remPct * 100).round()}%'),
+            // Average REM removed: actigraphy cannot measure REM (#153).
             _Row(
               label: 'Last night',
               value: stats.lastNight == null

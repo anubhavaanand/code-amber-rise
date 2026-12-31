@@ -181,12 +181,6 @@ class _SleepTrackingScreenState extends State<SleepTrackingScreen>
                   color: AppColors.phaseLight,
                 ),
                 _buildSummaryRow(
-                  icon: CupertinoIcons.eye,
-                  label: 'REM Sleep',
-                  value: '${record.remSleepMinutes}m',
-                  color: AppColors.phaseRem,
-                ),
-                _buildSummaryRow(
                   icon: CupertinoIcons.clock,
                   label: 'Awake Time',
                   value: '${record.awakeMinutes}m',

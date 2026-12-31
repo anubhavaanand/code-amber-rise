@@ -2,78 +2,59 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../models/sleep_record.dart';
 import '../theme/app_theme.dart';
-
-/// One 10-minute sleep phase.
-enum HypnoPhase { awake, rem, light, deep }
 
 /// A hypnogram: sleep depth over time, as a staircase.
 ///
-/// The reference implementation renders deep/light/REM/awake on one time axis
-/// with gaps shown as breaks rather than zero-height segments. This follows the
-/// same structure, drawn from scratch.
+/// Phases are the shared [SleepPhase] enum, classified with the same
+/// thresholds the tracking service records (#62). REM is not drawn: actigraphy
+/// cannot observe it (#153), so the graph only shows awake / light / deep.
 ///
-/// [movement] is the per-10-minute movement intensity recorded during tracking.
-/// Values are classified with the same thresholds the tracking service uses.
+/// [movement] is the recorded movement intensity per bucket. When
+/// [timestamps] (epoch ms of each bucket's start, #154) is supplied the bars
+/// are placed at their real wall-clock time, so throttled or partial buckets
+/// do not shift the rest of the night; without it the bars are evenly spaced.
 class Hypnogram extends StatelessWidget {
   const Hypnogram({
     super.key,
     required this.movement,
+    this.timestamps = const [],
     this.height = 150,
   });
 
   final List<double> movement;
+  final List<int> timestamps;
   final double height;
-
-  static const double awakeThreshold = 1.5;
-  static const double lightThreshold = 0.8;
-  static const double remThreshold = 0.3;
-
-  /// Classifies one movement sample. Negative or absent values are "no data".
-  static HypnoPhase? classify(double value) {
-    if (value.isNaN || value < 0) return null;
-    if (value > awakeThreshold) return HypnoPhase.awake;
-    if (value > lightThreshold) return HypnoPhase.light;
-    if (value > remThreshold) return HypnoPhase.rem;
-    return HypnoPhase.deep;
-  }
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       height: height,
       child: CustomPaint(
-        painter: _HypnogramPainter(movement: movement),
+        painter: _HypnogramPainter(
+          movement: movement,
+          timestamps: timestamps,
+        ),
       ),
     );
   }
 }
 
 class _HypnogramPainter extends CustomPainter {
-  _HypnogramPainter({required this.movement});
+  _HypnogramPainter({required this.movement, required this.timestamps});
 
   final List<double> movement;
+  final List<int> timestamps;
 
-  /// Top to bottom: awake, REM, light, deep.
+  /// Top to bottom: awake, light, deep.
   static const _order = [
-    HypnoPhase.awake,
-    HypnoPhase.rem,
-    HypnoPhase.light,
-    HypnoPhase.deep,
+    SleepPhase.awake,
+    SleepPhase.light,
+    SleepPhase.deep,
   ];
 
-  static Color _color(HypnoPhase phase) {
-    switch (phase) {
-      case HypnoPhase.awake:
-        return AppColors.phaseAwake;
-      case HypnoPhase.rem:
-        return AppColors.phaseRem;
-      case HypnoPhase.light:
-        return AppColors.phaseLight;
-      case HypnoPhase.deep:
-        return AppColors.phaseDeep;
-    }
-  }
+  static Color _color(SleepPhase phase) => Color(phase.color);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -83,18 +64,16 @@ class _HypnogramPainter extends CustomPainter {
       return;
     }
 
-    // Four phase bands, with padding top and bottom.
     const padTop = 10.0;
     const padBottom = 10.0;
     final usable = size.height - padTop - padBottom;
     final rowHeight = usable / _order.length;
 
-    double yFor(HypnoPhase phase) {
+    double yFor(SleepPhase phase) {
       final index = _order.indexOf(phase);
       return padTop + rowHeight * index + rowHeight / 2;
     }
 
-    // Subtle band separators.
     final gridPaint = Paint()
       ..color = AppColors.outline
       ..strokeWidth = 1;
@@ -103,28 +82,58 @@ class _HypnogramPainter extends CustomPainter {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
     }
 
-    // Group consecutive samples that share a phase, so a long stretch is one
-    // bar rather than many touching ones.
-    final stepWidth = size.width / data.length;
-    final stroke = math.max(3.0, stepWidth * 0.9);
+    final phases = [
+      for (final value in data) SleepPhase.fromMovement(value),
+    ];
 
-    var runStart = 0;
-    var runPhase = Hypnogram.classify(data.first);
-
-    void flush(int endExclusive) {
-      if (runPhase == null || endExclusive <= runStart) return;
-      final paint = Paint()
-        ..color = _color(runPhase)
-        ..strokeWidth = stroke
-        ..strokeCap = StrokeCap.round;
-      final y = yFor(runPhase);
-      final x1 = runStart * stepWidth + stroke / 2;
-      final x2 = endExclusive * stepWidth - stroke / 2;
-      canvas.drawLine(Offset(x1, y), Offset(math.max(x1, x2), y), paint);
+    // Time extent of the record: first bucket start to last bucket start plus
+    // the typical bucket length. Without timestamps each sample is equal width.
+    final List<double> starts;
+    final List<double> ends;
+    if (timestamps.length == data.length && timestamps.isNotEmpty) {
+      // Nominal bucket length is the median gap between samples, falling back
+      // to the tracker's 10-minute grid for a single bucket.
+      final gaps = <int>[];
+      for (var i = 1; i < timestamps.length; i++) {
+        final gap = timestamps[i] - timestamps[i - 1];
+        if (gap > 0) gaps.add(gap);
+      }
+      final bucket = gaps.isEmpty ? 10 * 60 * 1000 : gaps[gaps.length ~/ 2];
+      final first = timestamps.first;
+      final last = timestamps.last + bucket;
+      final span = math.max(1, last - first).toDouble();
+      starts = [
+        for (final t in timestamps) (t - first) / span * size.width,
+      ];
+      ends = [
+        for (var i = 0; i < timestamps.length; i++)
+          (math.min(timestamps[i] + bucket, last) - first) / span * size.width,
+      ];
+    } else {
+      final step = size.width / data.length;
+      starts = [for (var i = 0; i < data.length; i++) i * step];
+      ends = [for (var i = 0; i < data.length; i++) (i + 1) * step];
     }
 
-    for (var i = 1; i <= data.length; i++) {
-      final phase = i < data.length ? Hypnogram.classify(data[i]) : null;
+    // Draw each contiguous run of the same phase in one paint call.
+    var runStart = 0;
+    var runPhase = phases.first;
+
+    void flush(int endExclusive) {
+      if (runPhase == SleepPhase.unknown || endExclusive <= runStart) return;
+      final x1 = starts[runStart];
+      final x2 = ends[endExclusive - 1];
+      final paint = Paint()
+        ..color = _color(runPhase)
+        ..strokeWidth = math.max(3.0, math.min(x2 - x1, 14.0))
+        ..strokeCap = StrokeCap.round;
+      final y = yFor(runPhase);
+      canvas.drawLine(Offset(x1 + 2, y), Offset(math.max(x1 + 2, x2 - 2), y),
+          paint);
+    }
+
+    for (var i = 1; i <= phases.length; i++) {
+      final phase = i < phases.length ? phases[i] : SleepPhase.unknown;
       if (phase != runPhase) {
         flush(i);
         runStart = i;
@@ -148,10 +157,20 @@ class _HypnogramPainter extends CustomPainter {
   @override
   bool shouldRepaint(_HypnogramPainter oldDelegate) =>
       oldDelegate.movement.length != movement.length ||
-      !_sameValues(oldDelegate.movement, movement);
+      oldDelegate.timestamps.length != timestamps.length ||
+      !_sameValues(oldDelegate.movement, movement) ||
+      !_sameInts(oldDelegate.timestamps, timestamps);
 }
 
 bool _sameValues(List<double> a, List<double> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+bool _sameInts(List<int> a, List<int> b) {
   if (a.length != b.length) return false;
   for (var i = 0; i < a.length; i++) {
     if (a[i] != b[i]) return false;

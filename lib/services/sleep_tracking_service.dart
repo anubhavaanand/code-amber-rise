@@ -7,6 +7,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/sleep_record.dart';
+import 'sleep_phase_detector.dart';
 
 /// Service that manages automatic and manual sleep tracking.
 ///
@@ -48,14 +49,7 @@ class SleepTrackingService {
   /// bucket keeps the hypnogram's 10-minute axis correct.
   static const Duration _bucketDuration = Duration(minutes: 10);
 
-  // Sleep-phase movement thresholds (m/s² delta between consecutive samples):
-  //   > 1.5  → clearly awake / tossing-and-turning
-  //   > 0.8  → light sleep (some movement)
-  //   > 0.3  → REM sleep (occasional small movements)
-  //   ≤ 0.3  → deep sleep (very little movement)
-  static const double _awakeThreshold = 1.5;
-  static const double _lightSleepThreshold = 0.8;
-  static const double _remSleepThreshold = 0.3;
+  // Sleep-phase thresholds live on [SleepPhase] (single source of truth, #62).
 
   // ── Active-tracking state ─────────────────────────────────────────────────
   bool _isTracking = false;
@@ -64,6 +58,19 @@ class SleepTrackingService {
 
   StreamSubscription? _accelerometerSub;
   Timer? _autoDetectTimer;
+
+  // Phase detection (#43). The accelerometer listener buffers the latest
+  // magnitude; a 10-second cadence feeds it to the detector's algorithm, whose
+  // output is what gets recorded.
+  final SleepPhaseDetector _phaseDetector = SleepPhaseDetector();
+  Timer? _phaseTimer;
+  double? _latestMagnitude;
+  bool _hasFreshMagnitude = false;
+  SleepPhase _detectedPhase = SleepPhase.unknown;
+
+  /// Watches the bedtime window so auto-detection starts at bedtime even
+  /// while the app stays in the foreground (#220).
+  Timer? _windowTimer;
 
   // Accelerometer accumulators
   /// Nullable so the first sample seeds the baseline without counting the
@@ -81,6 +88,8 @@ class SleepTrackingService {
 
   // Collected sleep data
   final List<double> _movementData = [];
+  // Epoch ms of each bucket's start, parallel to [_movementData] (#154).
+  final List<int> _movementTimestamps = [];
   final List<SleepPhase> _sleepPhases = [];
 
   // Auto-detect accumulators (used before tracking officially begins)
@@ -98,11 +107,26 @@ class SleepTrackingService {
   StreamSubscription? _detectAccelSub;
 
   // ── State stream ──────────────────────────────────────────────────────────
-  final _stateController =
-      StreamController<SleepTrackingState>.broadcast();
+  late final StreamController<SleepTrackingState> _stateController =
+      StreamController<SleepTrackingState>.broadcast(onListen: _replayState);
+
+  /// The most recent state, replayed to new subscribers (#150).
+  SleepTrackingState _currentState = const SleepTrackingState(isTracking: false);
 
   /// Stream of [SleepTrackingState] updates, suitable for StreamBuilder widgets.
+  ///
+  /// A new listener immediately receives the current state, so it never sits
+  /// on an empty state until the next change (#150).
   Stream<SleepTrackingState> get stateStream => _stateController.stream;
+
+  void _replayState() {
+    // Defer so the event cannot be delivered before listen() returns.
+    scheduleMicrotask(() {
+      if (!_stateController.isClosed) {
+        _stateController.add(_currentState);
+      }
+    });
+  }
 
   SleepTrackingService._(this._isar);
 
@@ -126,13 +150,29 @@ class SleepTrackingService {
   static TimeOfDay get configuredBedtime =>
       _instance?._bedtime ?? const TimeOfDay(hour: 22, minute: 0);
 
-  /// Release resources.
+  /// Disposes the singleton if one has been initialised (#148).
+  static void disposeInstance() {
+    _instance?.dispose();
+  }
+
+  /// Release resources and clear the singleton (#148).
+  ///
+  /// Cancels the sensor subscriptions and timers, closes the state stream and
+  /// resets the instance so a later [initialize] starts cleanly.
   void dispose() {
     _accelerometerSub?.cancel();
+    _accelerometerSub = null;
+    _phaseTimer?.cancel();
+    _phaseTimer = null;
     _detectAccelSub?.cancel();
+    _detectAccelSub = null;
     _autoDetectTimer?.cancel();
-    _stateController.close();
-    _instance = null;
+    _autoDetectTimer = null;
+    _windowTimer?.cancel();
+    _windowTimer = null;
+    _isTracking = false;
+    if (!_stateController.isClosed) _stateController.close();
+    if (identical(_instance, this)) _instance = null;
   }
 
   // ── Getters ───────────────────────────────────────────────────────────────
@@ -181,6 +221,8 @@ class SleepTrackingService {
     if (autoSleepTracking != null) {
       _autoSleepTrackingEnabled = autoSleepTracking;
       await prefs.setBool('auto_sleep_tracking', autoSleepTracking);
+      // Enable/disable auto-detection as soon as the setting changes (#220).
+      _syncAutoDetection();
     }
     if (bedtimeReminder != null) {
       _bedtimeReminderEnabled = bedtimeReminder;
@@ -210,14 +252,23 @@ class SleepTrackingService {
     _bedTime = detectedBedTime ?? DateTime.now();
 
     _movementData.clear();
+    _movementTimestamps.clear();
     _sleepPhases.clear();
     _movementSum = 0;
     _movementSampleCount = 0;
     _currentMovement = 0;
     _lastMagnitude = null;
     _bucketStart = DateTime.now();
+    _phaseDetector.reset();
+    _latestMagnitude = null;
+    _hasFreshMagnitude = false;
+    _detectedPhase = SleepPhase.unknown;
 
     _startAccelerometer();
+    _phaseTimer = Timer.periodic(
+      Duration(milliseconds: SleepPhaseDetector.pointIntervalMs),
+      (_) => _feedPhaseSample(),
+    );
 
     _emitState(
       SleepTrackingState(
@@ -238,6 +289,8 @@ class SleepTrackingService {
 
     _accelerometerSub?.cancel();
     _accelerometerSub = null;
+    _phaseTimer?.cancel();
+    _phaseTimer = null;
 
     _isTracking = false;
     _isAutoTracking = false;
@@ -254,7 +307,12 @@ class SleepTrackingService {
     if (_movementSampleCount > 0) {
       final avg = _movementSum / _movementSampleCount;
       _movementData.add(avg);
-      _addPhase(avg);
+      _movementTimestamps.add(_bucketStart.millisecondsSinceEpoch);
+      _addPhase(
+        _detectedPhase != SleepPhase.unknown
+            ? _detectedPhase
+            : SleepPhase.fromMovement(avg),
+      );
     }
 
     final record = _buildRecord(wakeTime);
@@ -274,14 +332,61 @@ class SleepTrackingService {
   /// If auto-sleep-tracking is enabled and the current time falls within
   /// the configured bedtime window, begin monitoring for sleep onset.
   void onAppBackground() {
-    if (_autoSleepTrackingEnabled && !_isTracking && isInBedtimeWindow) {
-      _startAutoDetection();
-    }
+    _syncAutoDetection();
   }
 
   /// Call when the app returns to the foreground.
+  ///
+  /// Re-checks the bedtime window (#220): if the window opened while the app
+  /// was backgrounded, detection starts now instead of silently never running.
   void onAppForeground() {
     _stopAutoDetection();
+    _syncAutoDetection();
+  }
+
+  /// Starts or stops auto-detection so it runs exactly when auto-tracking is
+  /// enabled, the bedtime window is open, and no manual session is active.
+  ///
+  /// Driven by both lifecycle transitions and a periodic window timer (#220),
+  /// because a foreground user at bedtime may lock the screen without the app
+  /// observing a lifecycle transition, or the window may open while the app is
+  /// already backgrounded.
+  void _syncAutoDetection() {
+    final shouldDetect =
+        _autoSleepTrackingEnabled && !_isTracking && isInBedtimeWindow;
+    if (shouldDetect) {
+      if (_detectAccelSub == null) _startAutoDetection();
+    } else if (_detectAccelSub != null) {
+      _stopAutoDetection();
+    }
+    _syncWindowTimer();
+  }
+
+  void _syncWindowTimer() {
+    if (!_autoSleepTrackingEnabled) {
+      _windowTimer?.cancel();
+      _windowTimer = null;
+      return;
+    }
+    _windowTimer ??= Timer.periodic(const Duration(minutes: 1), (_) {
+      if (_isTracking) return;
+      _syncAutoDetection();
+    });
+  }
+
+  /// Re-evaluates auto-detection on the current clock (#220). Called when the
+  /// auto-tracking setting changes, on lifecycle transitions and exposed for
+  /// tests.
+  void refreshAutoDetection() => _syncAutoDetection();
+
+  /// Pure bedtime-window test used by [isInBedtimeWindow] (#220): true within
+  /// two hours either side of [bedtime], wrapping over midnight.
+  @visibleForTesting
+  static bool withinBedtimeWindow(TimeOfDay now, TimeOfDay bedtime) {
+    final nowMin = now.hour * 60 + now.minute;
+    final bedMin = bedtime.hour * 60 + bedtime.minute;
+    final diff = ((nowMin - bedMin) % (24 * 60) + (24 * 60)) % (24 * 60);
+    return diff <= 120 || diff >= (24 * 60) - 120;
   }
 
   // ── Bedtime window helper ─────────────────────────────────────────────────
@@ -290,15 +395,7 @@ class SleepTrackingService {
   ///
   /// Uses modular arithmetic so the window wraps correctly around midnight.
   /// Example: bedtime = 23:00, window = [21:00, 01:00].
-  bool get isInBedtimeWindow {
-    final now = TimeOfDay.now();
-    final nowMin = now.hour * 60 + now.minute;
-    final bedMin = _bedtime.hour * 60 + _bedtime.minute;
-    // Forward distance from bedtime to now in the 24-hour cycle.
-    final diff = ((nowMin - bedMin) % (24 * 60) + (24 * 60)) % (24 * 60);
-    // Within 2 hours before bedtime (diff ≥ 22*60) or 2 hours after (diff ≤ 120).
-    return diff <= 120 || diff >= (24 * 60) - 120;
-  }
+  bool get isInBedtimeWindow => withinBedtimeWindow(TimeOfDay.now(), _bedtime);
 
   // ── Auto-detection ────────────────────────────────────────────────────────
 
@@ -320,6 +417,9 @@ class SleepTrackingService {
       }
       lastMag = mag;
       _detectSampleCount++;
+    }, onError: (Object _) {
+      // No sensor on this platform (or the channel is unavailable): an
+      // absent stream is not a crash. The listener simply never fires.
     });
 
     // Check every 5 minutes whether the device has been stationary. Stationary
@@ -394,11 +494,24 @@ class SleepTrackingService {
 
   // ── Accelerometer (active tracking) ──────────────────────────────────────
 
+  /// Times which tracking bucket a sample at [now] belongs to (#154).
+  ///
+  /// Returns the bucket's start timestamp when a new bucket begins, or null
+  /// while the current one is still open. Buckets are flushed on wall-clock
+  /// boundaries rather than by a fixed sample count, so throttling or a dropped
+  /// sensor event cannot shift every later point in time.
+  static DateTime? bucketBoundary(DateTime now, DateTime bucketStart,
+      {Duration bucket = _bucketDuration}) {
+    return now.difference(bucketStart) >= bucket ? now : null;
+  }
+
   void _startAccelerometer() {
     _accelerometerSub = accelerometerEventStream().listen((event) {
       final mag = sqrt(
         event.x * event.x + event.y * event.y + event.z * event.z,
       );
+      _latestMagnitude = mag;
+      _hasFreshMagnitude = true;
       // The first sample seeds the baseline; counting |9.8 - 0| as movement
       // would bias the first EMA sample and phase toward awake (#39).
       final delta = _lastMagnitude == null ? 0.0 : (mag - _lastMagnitude!).abs();
@@ -412,30 +525,42 @@ class SleepTrackingService {
       // (rather than counting samples) keeps the phase axis correct whatever
       // the sensor rate is (#38).
       final now = DateTime.now();
-      if (now.difference(_bucketStart) >= _bucketDuration) {
+      final boundary = bucketBoundary(now, _bucketStart);
+      if (boundary != null) {
         final avg = _movementSampleCount > 0
             ? _movementSum / _movementSampleCount
             : 0.0;
         _movementData.add(avg);
-        _addPhase(avg, emit: true);
+        // The bucket is anchored at its start, not at the moment it flushed.
+        _movementTimestamps.add(_bucketStart.millisecondsSinceEpoch);
+        _addPhase(
+          _detectedPhase != SleepPhase.unknown
+              ? _detectedPhase
+              : SleepPhase.fromMovement(avg),
+          emit: true,
+        );
         _movementSum = 0;
         _movementSampleCount = 0;
-        _bucketStart = now;
+        _bucketStart = boundary;
       }
+    }, onError: (Object _) {
+      // No sensor on this platform (or the channel is unavailable): an
+      // absent stream is not a crash. The listener simply never fires.
     });
   }
 
-  void _addPhase(double movement, {bool emit = false}) {
-    final SleepPhase phase;
-    if (movement > _awakeThreshold) {
-      phase = SleepPhase.awake;
-    } else if (movement > _lightSleepThreshold) {
-      phase = SleepPhase.light;
-    } else if (movement > _remSleepThreshold) {
-      phase = SleepPhase.rem;
-    } else {
-      phase = SleepPhase.deep;
-    }
+  /// Feeds the latest accelerometer magnitude to the detector on the 10-second
+  /// point cadence, or a missing-sample marker when no reading arrived (#43).
+  void _feedPhaseSample() {
+    final magnitude = _hasFreshMagnitude ? (_latestMagnitude ?? -1.0) : -1.0;
+    _hasFreshMagnitude = false;
+    _detectedPhase = _phaseDetector.addSample(magnitude);
+  }
+
+  void _addPhase(SleepPhase phase, {bool emit = false}) {
+    // Actigraphy cannot identify REM (#153): only phases the detector can
+    // actually observe are recorded.
+    if (phase == SleepPhase.unknown) return;
     _sleepPhases.add(phase);
 
     if (emit) {
@@ -454,7 +579,7 @@ class SleepTrackingService {
   // ── Record builder ────────────────────────────────────────────────────────
 
   SleepRecord _buildRecord(DateTime wakeTime) {
-    int deepMin = 0, lightMin = 0, remMin = 0, awakeMin = 0;
+    int deepMin = 0, lightMin = 0, awakeMin = 0;
     for (final phase in _sleepPhases) {
       switch (phase) {
         case SleepPhase.deep:
@@ -463,11 +588,10 @@ class SleepTrackingService {
         case SleepPhase.light:
           lightMin += 10;
           break;
-        case SleepPhase.rem:
-          remMin += 10;
-          break;
         case SleepPhase.awake:
           awakeMin += 10;
+          break;
+        case SleepPhase.unknown:
           break;
       }
     }
@@ -488,7 +612,6 @@ class SleepTrackingService {
 
     deepMin = take(deepMin);
     lightMin = take(lightMin);
-    remMin = take(remMin);
     awakeMin = take(awakeMin);
 
     final efficiency = elapsed > 0
@@ -504,17 +627,24 @@ class SleepTrackingService {
       sleepQuality: quality,
       deepSleepMinutes: deepMin,
       lightSleepMinutes: lightMin,
-      remSleepMinutes: remMin,
+      // REM is not measured by actigraphy (#153); the field stays for schema
+      // compatibility and is reported as 0.
+      remSleepMinutes: 0,
       awakeMinutes: awakeMin,
       movementData: List<double>.from(_movementData),
+      movementTimestamps: List<int>.from(_movementTimestamps),
     );
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
   void _emitState(SleepTrackingState state) {
+    _currentState = state;
     if (!_stateController.isClosed) _stateController.add(state);
   }
+
+  /// The current state snapshot, also replayed to new [stateStream] listeners.
+  SleepTrackingState get state => _currentState;
 }
 
 /// Immutable snapshot of the current sleep-tracking state.

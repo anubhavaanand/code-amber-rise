@@ -173,7 +173,11 @@ class _Detail extends StatelessWidget {
           if (record.movementData.isEmpty)
             _NoHypnogram()
           else ...[
-            Hypnogram(movement: record.movementData, height: 130),
+            Hypnogram(
+              movement: record.movementData,
+              timestamps: record.movementTimestamps,
+              height: 130,
+            ),
             const SizedBox(height: 10),
             const PhaseLegend(),
             const SizedBox(height: 14),
@@ -248,10 +252,10 @@ class _PhaseRows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Removed REM from the breakdown (#153): actigraphy cannot measure it.
     final rows = <(String, int, Color)>[
       ('Deep', record.deepSleepMinutes, AppColors.phaseDeep),
       ('Light', record.lightSleepMinutes, AppColors.phaseLight),
-      ('REM', record.remSleepMinutes, AppColors.phaseRem),
       ('Awake', record.awakeMinutes, AppColors.phaseAwake),
     ];
 

@@ -283,8 +283,8 @@ class _PhasePill extends StatelessWidget {
     if (phase == null) return const SizedBox.shrink();
 
     final (label, color) = switch (phase!) {
+      SleepPhase.unknown => ('Waiting for movement', AppColors.onSurfaceVariant),
       SleepPhase.awake => ('Awake', AppColors.phaseAwake),
-      SleepPhase.rem => ('REM', AppColors.phaseRem),
       SleepPhase.light => ('Light sleep', AppColors.phaseLight),
       SleepPhase.deep => ('Deep sleep', AppColors.phaseDeep),
     };

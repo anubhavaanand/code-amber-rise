@@ -278,8 +278,6 @@ class _LastNightCard extends StatelessWidget {
               SizedBox(width: 14),
               _Legend(color: AppColors.phaseLight, label: 'Light'),
               SizedBox(width: 14),
-              _Legend(color: AppColors.phaseRem, label: 'REM'),
-              SizedBox(width: 14),
               _Legend(color: AppColors.phaseAwake, label: 'Awake'),
             ],
           ),
@@ -326,9 +324,9 @@ class _PhaseBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final deep = record.deepSleepMinutes;
     final light = record.lightSleepMinutes;
-    final rem = record.remSleepMinutes;
     final awake = record.awakeMinutes;
-    final total = (deep + light + rem + awake).toDouble();
+    // REM is excluded: actigraphy cannot measure it (#153).
+    final total = (deep + light + awake).toDouble();
 
     if (total <= 0) {
       return Container(
@@ -349,7 +347,6 @@ class _PhaseBar extends StatelessWidget {
 
     addSegment(deep, AppColors.phaseDeep);
     addSegment(light, AppColors.phaseLight);
-    addSegment(rem, AppColors.phaseRem);
     addSegment(awake, AppColors.phaseAwake);
 
     return ClipRRect(

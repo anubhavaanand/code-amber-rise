@@ -15,7 +15,10 @@ class SleepRecord {
   late int lightSleepMinutes;
   late int remSleepMinutes;
   late int awakeMinutes;
-  late List<double> movementData; // Movement intensity per 10-min interval
+  late List<double> movementData; // Movement intensity per 10-min bucket
+  // Epoch milliseconds of each bucket's start, parallel to [movementData]
+  // (#154). Empty for records written before timestamps were recorded.
+  late List<int> movementTimestamps;
   late String? notes;
   late bool smartAlarmUsed;
   
@@ -30,6 +33,7 @@ class SleepRecord {
     int remSleepMinutes = 0,
     int awakeMinutes = 0,
     List<double>? movementData,
+    List<int>? movementTimestamps,
     String? notes,
     bool smartAlarmUsed = false,
   }) {
@@ -42,6 +46,7 @@ class SleepRecord {
       ..remSleepMinutes = math.max(0, remSleepMinutes)
       ..awakeMinutes = math.max(0, awakeMinutes)
       ..movementData = movementData ?? []
+      ..movementTimestamps = movementTimestamps ?? []
       ..notes = notes
       ..smartAlarmUsed = smartAlarmUsed;
   }
@@ -94,38 +99,59 @@ class SleepRecord {
   }
 }
 
-/// Sleep cycle phases
+/// Sleep cycle phases — the single phase enum shared by the tracking service,
+/// the detector and the UI (#42).
+///
+/// Only phases actigraphy can actually observe are represented. REM is not
+/// one of them: movement alone cannot identify REM sleep, so movement in the
+/// middle of the range is reported as light sleep (#153).
 enum SleepPhase {
+  /// Not enough data yet (detector warm-up, or right after a data gap).
+  unknown,
   awake,
   light,
-  deep,
-  rem,
+  deep;
+
+  /// Movement above this is awake / tossing-and-turning (#62).
+  static const double awakeThreshold = 1.5;
+
+  /// Movement above this (and at most [awakeThreshold]) is light sleep.
+  static const double lightThreshold = 0.8;
+
+  /// Classifies an averaged movement sample using the shared thresholds.
+  /// Negative or NaN values mean "no data" and yield [unknown].
+  static SleepPhase fromMovement(double movement) {
+    if (movement.isNaN || movement < 0) return SleepPhase.unknown;
+    if (movement > awakeThreshold) return SleepPhase.awake;
+    if (movement > lightThreshold) return SleepPhase.light;
+    return SleepPhase.deep;
+  }
 }
 
 extension SleepPhaseExtension on SleepPhase {
   String get displayName {
     switch (this) {
+      case SleepPhase.unknown:
+        return 'Unknown';
       case SleepPhase.awake:
         return 'Awake';
       case SleepPhase.light:
         return 'Light Sleep';
       case SleepPhase.deep:
         return 'Deep Sleep';
-      case SleepPhase.rem:
-        return 'REM Sleep';
     }
   }
-  
+
   int get color {
     switch (this) {
+      case SleepPhase.unknown:
+        return 0xFF8E8E93;
       case SleepPhase.awake:
         return 0xFFFF3366;
       case SleepPhase.light:
         return 0xFF00F5FF;
       case SleepPhase.deep:
         return 0xFF6366F1;
-      case SleepPhase.rem:
-        return 0xFFFF00FF;
     }
   }
 }
