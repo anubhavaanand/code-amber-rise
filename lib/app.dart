@@ -169,6 +169,7 @@ class _RiseAppState extends State<RiseApp> with WidgetsBindingObserver {
               builder: (context) => AlarmEditScreen(
                 isar: widget.isar,
                 alarm: Alarm.create(time: defaultNewAlarmTime(DateTime.now())),
+                isNew: true,
               ),
             );
           case '/settings':

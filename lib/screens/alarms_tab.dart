@@ -112,7 +112,11 @@ class _AlarmsTabState extends State<AlarmsTab> {
         Alarm.create(time: DateTime.now().add(const Duration(hours: 8)));
     await Navigator.of(context).push(
       CupertinoPageRoute(
-        builder: (_) => AlarmEditScreen(isar: widget.isar, alarm: target),
+        builder: (_) => AlarmEditScreen(
+          isar: widget.isar,
+          alarm: target,
+          isNew: alarm == null,
+        ),
       ),
     );
     await _load();

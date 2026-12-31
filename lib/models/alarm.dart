@@ -167,14 +167,17 @@ class Alarm {
   }
   
   String get repeatDaysString {
-    if (repeatDays.isEmpty) return 'One-time';
-    if (repeatDays.length == 7) return 'Every day';
-    if (repeatDays.length == 5 && !repeatDays.contains(5) && !repeatDays.contains(6)) {
+    // Ignore out-of-range weekdays instead of throwing RangeError (#44), and
+    // dedupe while keeping the stored order.
+    final days = repeatDays.where((d) => d >= 0 && d < 7).toSet().toList();
+    if (days.isEmpty) return 'One-time';
+    if (days.length == 7) return 'Every day';
+    if (days.length == 5 && days.every((d) => d < 5)) {
       return 'Weekdays';
     }
-    
+
     const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    return repeatDays.map((d) => dayNames[d]).join(', ');
+    return days.map((d) => dayNames[d]).join(', ');
   }
 }
 

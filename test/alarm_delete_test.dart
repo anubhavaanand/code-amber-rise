@@ -120,7 +120,7 @@ void main() {
     await tester.runAsync(() => isar.writeTxn(() => isar.alarms.put(alarm)));
 
     await tester.pumpWidget(
-      MaterialApp(home: AlarmEditScreen(alarm: alarm, isar: isar)),
+      MaterialApp(home: AlarmEditScreen(alarm: alarm, isar: isar, isNew: false)),
     );
     await tester.pump();
 
