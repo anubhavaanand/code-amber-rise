@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:isar/isar.dart';
 
 part 'sleep_record.g.dart';
@@ -34,11 +36,11 @@ class SleepRecord {
     return SleepRecord()
       ..bedTime = bedTime
       ..wakeTime = wakeTime
-      ..sleepQuality = sleepQuality
-      ..deepSleepMinutes = deepSleepMinutes
-      ..lightSleepMinutes = lightSleepMinutes
-      ..remSleepMinutes = remSleepMinutes
-      ..awakeMinutes = awakeMinutes
+      ..sleepQuality = sleepQuality.clamp(0, 100)
+      ..deepSleepMinutes = math.max(0, deepSleepMinutes)
+      ..lightSleepMinutes = math.max(0, lightSleepMinutes)
+      ..remSleepMinutes = math.max(0, remSleepMinutes)
+      ..awakeMinutes = math.max(0, awakeMinutes)
       ..movementData = movementData ?? []
       ..notes = notes
       ..smartAlarmUsed = smartAlarmUsed;
@@ -47,7 +49,8 @@ class SleepRecord {
   /// Total sleep duration in minutes
   @ignore
   int get totalSleepMinutes {
-    return wakeTime.difference(bedTime).inMinutes - awakeMinutes;
+    final asleep = wakeTime.difference(bedTime).inMinutes - awakeMinutes;
+    return asleep < 0 ? 0 : asleep;
   }
   
   /// Total time in bed
@@ -66,8 +69,8 @@ class SleepRecord {
   @ignore
   double get sleepEfficiency {
     final timeInBedMinutes = timeInBed.inMinutes;
-    if (timeInBedMinutes == 0) return 0;
-    return (totalSleepMinutes / timeInBedMinutes) * 100;
+    if (timeInBedMinutes <= 0) return 0;
+    return ((totalSleepMinutes / timeInBedMinutes) * 100).clamp(0, 100).toDouble();
   }
   
   /// Quality rating as text
