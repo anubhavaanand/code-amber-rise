@@ -42,10 +42,14 @@ void main() {
       final sleepStart = DateTime(2026, 3, 9, 23, 30);
       final alarm = _alarm(time: time, windowMinutes: 60);
 
-      // window start 06:00, but sleepStart + 60 min is 00:30, which is earlier,
-      // so the window start wins.
+      // window start 06:00, and sleepStart + 60 min is 00:30, which is
+      // earlier, so the window start wins (#46: pass the sleep length in).
       expect(
-        AlarmService.earliestSmartFireTime(alarm, sleepStart: sleepStart),
+        AlarmService.earliestSmartFireTime(
+          alarm,
+          sleepStart: sleepStart,
+          idealSleepMinutes: 60,
+        ),
         DateTime(2026, 3, 10, 6),
       );
     });
