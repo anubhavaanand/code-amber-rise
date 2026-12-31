@@ -56,6 +56,13 @@ Future<Isar> bootstrap() async {
     });
   });
 
+  // Alarm/snooze notification tap → ring screen (#26)
+  NotificationService.setAlarmTapCallback((alarmData) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      navigatorKey.currentState?.pushNamed('/alarm-ring', arguments: alarmData);
+    });
+  });
+
   // Request critical permissions
   await _requestPermissions();
 
