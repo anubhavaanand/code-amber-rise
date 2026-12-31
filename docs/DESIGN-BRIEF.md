@@ -154,12 +154,11 @@ The theme enforces the 48 dp minimum on filled, outlined, text and icon buttons.
 
 ### `RiseButton`
 
-Capsule, 52 dp tall. Three weights — a screen should never offer two equally loud choices.
+Capsule, 52 dp tall. Two weights — a screen should never offer two equally loud choices.
 
 | Weight | Style | Use |
 |---|---|---|
 | `primary` | filled amber | the one thing to do |
-| `secondary` | outlined, 1.5 dp border | a real alternative |
 | `ghost` | text only | cancel, skip, back |
 
 Disabled uses `onSurfaceGhost` and no fill.

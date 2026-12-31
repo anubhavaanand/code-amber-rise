@@ -126,13 +126,12 @@ Touch targets use `AppSizes.minTouchTarget = 48dp` (Apple HIG minimum is
 
 ### Buttons — `RiseButton`
 
-Capsule, 52dp tall. Three weights, because a screen should never offer two
+Capsule, 52dp tall. Two weights, because a screen should never offer two
 equally loud choices:
 
 | Weight | Style | Use |
 |---|---|---|
 | `primary` | filled amber | the one thing to do |
-| `secondary` | outlined | a real alternative |
 | `ghost` | text only | cancel, skip, back |
 
 ### Time picker — `showRiseTimePicker`
