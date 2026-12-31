@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/sleep_record.dart';
+import 'log.dart';
 import 'sleep_phase_detector.dart';
 
 /// Service that manages automatic and manual sleep tracking.
@@ -62,6 +64,12 @@ class SleepTrackingService {
 
   StreamSubscription? _accelerometerSub;
   Timer? _autoDetectTimer;
+
+  /// SharedPreferences key holding the active-session checkpoint (#219).
+  static const String _checkpointKey = 'active_sleep_session';
+
+  /// Periodically flushes the active-session checkpoint while tracking (#219).
+  Timer? _checkpointTimer;
 
   // Phase detection (#43). The accelerometer listener buffers the latest
   // magnitude; a 10-second cadence feeds it to the detector's algorithm, whose
@@ -146,6 +154,7 @@ class SleepTrackingService {
     if (existing != null) return existing;
     _instance = SleepTrackingService._(isar);
     await _instance!._loadSettings();
+    await _instance!._restoreSessionCheckpoint();
     return _instance!;
   }
 
@@ -165,6 +174,12 @@ class SleepTrackingService {
   /// Cancels the sensor subscriptions and timers, closes the state stream and
   /// resets the instance so a later [initialize] starts cleanly.
   void dispose() {
+    // Keep the checkpoint of an active session so it is restored at the next
+    // [initialize] if the process is killed (#219); only [stopTracking] ends a
+    // session. Flush once more so the last minute of progress is included.
+    if (_isTracking) unawaited(persistSessionCheckpoint());
+    _checkpointTimer?.cancel();
+    _checkpointTimer = null;
     _accelerometerSub?.cancel();
     _accelerometerSub = null;
     _phaseTimer?.cancel();
@@ -283,6 +298,8 @@ class SleepTrackingService {
       Duration(milliseconds: SleepPhaseDetector.pointIntervalMs),
       (_) => _feedPhaseSample(),
     );
+    _startCheckpointTimer();
+    unawaited(persistSessionCheckpoint());
 
     _emitState(
       SleepTrackingState(
@@ -305,6 +322,9 @@ class SleepTrackingService {
     _accelerometerSub = null;
     _phaseTimer?.cancel();
     _phaseTimer = null;
+    _checkpointTimer?.cancel();
+    _checkpointTimer = null;
+    await _clearSessionCheckpoint();
 
     _isTracking = false;
     _isAutoTracking = false;
@@ -337,6 +357,123 @@ class SleepTrackingService {
 
     _emitState(const SleepTrackingState(isTracking: false));
     return record;
+  }
+
+  // ── Session checkpoint (#219) ─────────────────────────────────────────────
+
+  void _startCheckpointTimer() {
+    _checkpointTimer?.cancel();
+    _checkpointTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (_isTracking) unawaited(persistSessionCheckpoint());
+    });
+  }
+
+  /// Writes the active session state to SharedPreferences so an OS kill does
+  /// not lose the night (#219). No-op when not tracking.
+  @visibleForTesting
+  Future<void> persistSessionCheckpoint() async {
+    if (!_isTracking || _bedTime == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _checkpointKey,
+      jsonEncode({
+        'v': 1,
+        'auto': _isAutoTracking,
+        'bedTime': _bedTime!.millisecondsSinceEpoch,
+        'bucketStart': _bucketStart.millisecondsSinceEpoch,
+        'movementData': _movementData,
+        'movementTimestamps': _movementTimestamps,
+        'sleepPhases': _sleepPhases.map((p) => p.name).toList(),
+        'movementSum': _movementSum,
+        'movementSampleCount': _movementSampleCount,
+        'currentMovement': _currentMovement,
+        'lastMagnitude': _lastMagnitude,
+        'detectedPhase': _detectedPhase.name,
+      }),
+    );
+  }
+
+  Future<void> _clearSessionCheckpoint() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_checkpointKey);
+  }
+
+  /// Restores a checkpoint written before an OS kill, if one exists (#219).
+  /// A malformed checkpoint is logged and discarded rather than crashing
+  /// startup.
+  Future<void> _restoreSessionCheckpoint() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_checkpointKey);
+    if (raw == null) return;
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      if (map['v'] != 1) throw const FormatException('unsupported version');
+      final bedTime = DateTime.fromMillisecondsSinceEpoch(map['bedTime'] as int);
+      final bucketStart =
+          DateTime.fromMillisecondsSinceEpoch(map['bucketStart'] as int);
+      final movementData =
+          (map['movementData'] as List).cast<num>().map((n) => n.toDouble()).toList();
+      final movementTimestamps =
+          (map['movementTimestamps'] as List).cast<int>().toList();
+      if (movementData.length != movementTimestamps.length) {
+        throw const FormatException('movement arrays are out of sync');
+      }
+      SleepPhase parsePhase(Object? name) {
+        for (final p in SleepPhase.values) {
+          if (p.name == name) return p;
+        }
+        return SleepPhase.unknown;
+      }
+
+      final phases =
+          (map['sleepPhases'] as List).map(parsePhase).toList();
+      final lastMagnitude = map['lastMagnitude'];
+
+      _isAutoTracking = map['auto'] as bool;
+      _bedTime = bedTime;
+      _bucketStart = bucketStart;
+      _movementData
+        ..clear()
+        ..addAll(movementData);
+      _movementTimestamps
+        ..clear()
+        ..addAll(movementTimestamps);
+      _sleepPhases
+        ..clear()
+        ..addAll(phases.where((p) => p != SleepPhase.unknown));
+      _movementSum = (map['movementSum'] as num).toDouble();
+      _movementSampleCount = map['movementSampleCount'] as int;
+      _currentMovement = (map['currentMovement'] as num).toDouble();
+      _lastMagnitude =
+          lastMagnitude == null ? null : (lastMagnitude as num).toDouble();
+      _detectedPhase = parsePhase(map['detectedPhase']);
+      _phaseDetector.reset();
+      _latestMagnitude = null;
+      _hasFreshMagnitude = false;
+      _isTracking = true;
+    } catch (e) {
+      logError('Discarding malformed sleep session checkpoint: $e');
+      await _clearSessionCheckpoint();
+      return;
+    }
+
+    _startAccelerometer();
+    _phaseTimer = Timer.periodic(
+      Duration(milliseconds: SleepPhaseDetector.pointIntervalMs),
+      (_) => _feedPhaseSample(),
+    );
+    _startCheckpointTimer();
+    _emitState(
+      SleepTrackingState(
+        isTracking: true,
+        isAutoTracking: _isAutoTracking,
+        bedTime: _bedTime,
+        currentPhase: _detectedPhase == SleepPhase.unknown
+            ? SleepPhase.awake
+            : _detectedPhase,
+        currentMovement: _currentMovement,
+      ),
+    );
   }
 
   // ── App-lifecycle hooks ───────────────────────────────────────────────────
@@ -578,6 +715,7 @@ class SleepTrackingService {
         _movementSum = 0;
         _movementSampleCount = 0;
         _bucketStart = boundary;
+        unawaited(persistSessionCheckpoint());
       }
     });
   }
