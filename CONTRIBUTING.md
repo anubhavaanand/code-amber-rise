@@ -32,6 +32,12 @@ CI runs the same analyzer, test and debug-build gates (`.github/workflows/test.y
 - **Remove what your change orphans.** If your edit makes an import or a file unused, delete it.
 - **Don't add dependencies** without saying why in the PR description.
 
+## Further reading
+
+- [Contributor guide](docs/CONTRIBUTOR_GUIDE.md) — finding an issue, how CI runs, where the code lives, and the pre-PR checklist.
+- [First contribution walkthrough](docs/FIRST_CONTRIBUTION.md) — a complete first-change example from issue to PR.
+- [Release builds](docs/RELEASE.md) — signing, app bundle, per-ABI APKs and Play declarations.
+
 ## Reporting a bug
 
 Include: device and Android version, what you did, what happened, and what you expected. If it is an

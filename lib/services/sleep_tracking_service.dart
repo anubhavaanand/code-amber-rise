@@ -557,7 +557,7 @@ class SleepTrackingService {
     _detectWindowStart = DateTime.now();
     double? lastMag;
 
-    _detectAccelSub = accelerometerEventStream().listen((event) {
+    _detectAccelSub = _listenToAccelerometer((event) {
       final mag = sqrt(
         event.x * event.x + event.y * event.y + event.z * event.z,
       );
@@ -568,9 +568,6 @@ class SleepTrackingService {
       }
       lastMag = mag;
       _detectSampleCount++;
-    }, onError: (Object _) {
-      // No sensor on this platform (or the channel is unavailable): an
-      // absent stream is not a crash. The listener simply never fires.
     });
 
     // Check every 5 minutes whether the device has been stationary. Stationary
@@ -656,8 +653,33 @@ class SleepTrackingService {
     return now.difference(bucketStart) >= bucket ? now : null;
   }
 
+  /// Subscribes to the accelerometer without letting an unavailable sensor
+  /// plugin escape as an unhandled async error.
+  ///
+  /// sensors_plus fires an unawaited `invokeMethod` (sampling period) when the
+  /// stream is created, so a missing platform channel surfaces as a zone error
+  /// rather than a stream error. Guarding the call keeps tracking functional
+  /// (the listener simply never fires) on hosts without the sensor plugin.
+  StreamSubscription<AccelerometerEvent>? _listenToAccelerometer(
+    void Function(AccelerometerEvent event) onData,
+  ) {
+    StreamSubscription<AccelerometerEvent>? subscription;
+    runZonedGuarded(() {
+      subscription = accelerometerEventStream().listen(
+        onData,
+        onError: (Object _) {
+          // No sensor on this platform (or the channel is unavailable): an
+          // absent stream is not a crash. The listener simply never fires.
+        },
+      );
+    }, (Object _, StackTrace __) {
+      // MissingPluginException from the unawaited sampling-period call.
+    });
+    return subscription;
+  }
+
   void _startAccelerometer() {
-    _accelerometerSub = accelerometerEventStream().listen((event) {
+    _accelerometerSub = _listenToAccelerometer((event) {
       final mag = sqrt(
         event.x * event.x + event.y * event.y + event.z * event.z,
       );
@@ -695,9 +717,6 @@ class SleepTrackingService {
         _bucketStart = boundary;
         unawaited(persistSessionCheckpoint());
       }
-    }, onError: (Object _) {
-      // No sensor on this platform (or the channel is unavailable): an
-      // absent stream is not a crash. The listener simply never fires.
     });
   }
 

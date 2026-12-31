@@ -44,6 +44,8 @@ class AlarmService : Service() {
     // permanently (#16).
     private var originalVolume: Int? = null
     private var rampThread: android.os.HandlerThread? = null
+    private var pendingGentleEnabled = false
+    private var pendingGentleDurationMs = 0
     
     override fun onCreate() {
         super.onCreate()
@@ -79,24 +81,33 @@ class AlarmService : Service() {
             return START_NOT_STICKY
         }
         currentAlarmId = alarmId
-        
+
+        val alarmTime = intent?.getLongExtra(AlarmReceiver.EXTRA_ALARM_TIME, 0L) ?: 0L
+        val missionType = intent?.getStringExtra(AlarmReceiver.EXTRA_MISSION_TYPE) ?: "math"
+        val difficulty = intent?.getIntExtra(AlarmReceiver.EXTRA_DIFFICULTY, 3) ?: 3
         val gentleEnabled = intent?.getBooleanExtra(AlarmReceiver.EXTRA_GENTLE_ENABLED, false) ?: false
         val gentleDurationMs = intent?.getIntExtra(AlarmReceiver.EXTRA_GENTLE_DURATION_MS, 0) ?: 0
         
-        // Start as foreground service (prevents killing)
-        startForeground(NOTIFICATION_ID, createNotification())
+        // Start as foreground service (prevents killing). The notification is
+        // also the single alarm launch path via its full-screen intent (#34).
+        startForeground(
+            NOTIFICATION_ID,
+            createNotification(alarmId, alarmTime, missionType, difficulty),
+        )
         
         // Acquire wake lock (keeps CPU running)
         acquireWakeLock()
         
         isRinging = true
         
-        // Start alarm sound before the ramp, which drives the MediaPlayer gain
+        // Start alarm sound asynchronously; the gentle ramp begins once the
+        // player is prepared and playing (#167).
+        pendingGentleEnabled = gentleEnabled
+        pendingGentleDurationMs = gentleDurationMs
         startAlarmSound()
         
         // Set volume to maximum, then apply the gentle gain ramp on top
         setMaxVolume()
-        startGradualVolumeIncrease(gentleEnabled, gentleDurationMs)
         
         // Start vibration
         startVibration()
@@ -258,37 +269,60 @@ class AlarmService : Service() {
         getSharedPreferences("rise_alarm_service", Context.MODE_PRIVATE)
     
     /**
-     * Start playing alarm sound
+     * Start playing alarm sound.
+     *
+     * Preparation is asynchronous so a slow/cold media source cannot block the
+     * service main thread and delay startForeground/ANR at alarm time (#167).
      */
     private fun startAlarmSound() {
+        val player = MediaPlayer()
+        mediaPlayer = player
         try {
             // Get default alarm sound
             val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            
-            mediaPlayer = MediaPlayer().apply {
-                setDataSource(applicationContext, alarmUri)
-                
-                // Configure audio attributes for alarm
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
-                
-                // Loop indefinitely
-                isLooping = true
-                
-                // Prepare and start
-                prepare()
-                start()
+
+            player.setDataSource(applicationContext, alarmUri)
+
+            // Configure audio attributes for alarm
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+
+            // Loop indefinitely
+            player.isLooping = true
+
+            player.setOnPreparedListener { prepared ->
+                if (mediaPlayer !== prepared || !isRinging) return@setOnPreparedListener
+                try {
+                    prepared.start()
+                    startGradualVolumeIncrease(
+                        pendingGentleEnabled,
+                        pendingGentleDurationMs,
+                    )
+                    Log.d(TAG, "Alarm sound started")
+                } catch (e: IllegalStateException) {
+                    Log.e(TAG, "Error starting prepared alarm sound", e)
+                }
             }
-            
-            Log.d(TAG, "Alarm sound started")
-            
+            player.setOnErrorListener { _, what, extra ->
+                Log.e(TAG, "MediaPlayer error what=$what extra=$extra")
+                true
+            }
+
+            // Prepare off the main thread; onPrepared starts playback.
+            player.prepareAsync()
+
         } catch (e: Exception) {
             Log.e(TAG, "Error starting alarm sound", e)
+            if (mediaPlayer === player) mediaPlayer = null
+            try {
+                player.release()
+            } catch (_: Exception) {
+            }
         }
     }
     
@@ -311,17 +345,31 @@ class AlarmService : Service() {
     }
     
     /**
-     * Create notification for foreground service
+     * Create the foreground-service notification.
+     *
+     * It carries a full-screen intent to AlarmRingActivity so the ring screen
+     * opens over the lock screen without relying on a background Activity
+     * start from AlarmReceiver (#34).
      */
-    private fun createNotification(): Notification {
-        val contentIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+    private fun createNotification(
+        alarmId: Int = -1,
+        alarmTime: Long = 0L,
+        missionType: String = "math",
+        difficulty: Int = 3,
+    ): Notification {
+        val ringIntent = Intent(this, AlarmRingActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_NO_HISTORY
+            putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
+            putExtra(AlarmReceiver.EXTRA_ALARM_TIME, alarmTime)
+            putExtra(AlarmReceiver.EXTRA_MISSION_TYPE, missionType)
+            putExtra(AlarmReceiver.EXTRA_DIFFICULTY, difficulty)
         }
-        
         val pendingIntent = PendingIntent.getActivity(
             this,
-            0,
-            contentIntent,
+            alarmId,
+            ringIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         
@@ -334,6 +382,7 @@ class AlarmService : Service() {
             .setOngoing(true)
             .setAutoCancel(false)
             .setContentIntent(pendingIntent)
+            .setFullScreenIntent(pendingIntent, true)
             .build()
     }
     

@@ -228,16 +228,9 @@ class SleepTrackingService : Service(), SensorEventListener {
             startService(serviceIntent)
         }
 
-        val activityIntent = Intent(this, AlarmRingActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                Intent.FLAG_ACTIVITY_NO_HISTORY
-            putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
-            putExtra(AlarmReceiver.EXTRA_MISSION_TYPE, missionType)
-            putExtra(AlarmReceiver.EXTRA_DIFFICULTY, difficulty)
-        }
-        startActivity(activityIntent)
-
+        // AlarmService's full-screen-intent notification opens the ring screen;
+        // starting an Activity from this background service is blocked on
+        // Android 10+ and duplicated the launch path (#32).
         teardown()
         stopSelf()
     }
