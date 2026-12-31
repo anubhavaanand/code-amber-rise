@@ -2,6 +2,7 @@ package com.rise.app
 
 import android.app.Activity
 import android.os.Bundle
+import android.util.Log
 import android.view.WindowManager
 
 // A plain Activity, not AppCompatActivity: this is a trampoline that forwards
@@ -9,7 +10,11 @@ import android.view.WindowManager
 // would require an AppCompat-descendant theme, but AlarmTheme parents a platform
 // fullscreen theme and would crash the activity on launch.
 class AlarmRingActivity : Activity() {
-    
+
+    companion object {
+        private const val TAG = "AlarmRingActivity"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         
@@ -29,15 +34,20 @@ class AlarmRingActivity : Activity() {
         
         // Launch Flutter app with alarm details
         val flutterIntent = packageManager.getLaunchIntentForPackage(packageName)
-        flutterIntent?.apply {
-            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-            putExtra("route", "/alarm-ring")
-            putExtra("alarmId", alarmId)
-            putExtra("missionType", missionType)
-            putExtra("difficulty", difficulty)
-            putExtra("scheduledTime", scheduledTime)
+        if (flutterIntent == null) {
+            // No launcher activity for our own package: nothing to forward to.
+            // Finish cleanly instead of calling startActivity(null) (#96).
+            Log.w(TAG, "No launch intent for $packageName; finishing")
+            finish()
+            return
         }
-        
+        flutterIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        flutterIntent.putExtra("route", "/alarm-ring")
+        flutterIntent.putExtra("alarmId", alarmId)
+        flutterIntent.putExtra("missionType", missionType)
+        flutterIntent.putExtra("difficulty", difficulty)
+        flutterIntent.putExtra("scheduledTime", scheduledTime)
+
         startActivity(flutterIntent)
         finish()
     }

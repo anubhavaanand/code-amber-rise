@@ -300,13 +300,5 @@ object AlarmScheduler {
         alarmManager.cancel(pendingIntent)
         pendingIntent.cancel()
     }
-    
-    /**
-     * Reschedule all active alarms (used after device boot)
-     */
-    fun rescheduleAllAlarms(context: Context) {
-        // This will be called from Flutter via MethodChannel
-        // Flutter will query Isar database and reschedule each active alarm
-        Log.d(TAG, "Reschedule request received")
-    }
+
 }
