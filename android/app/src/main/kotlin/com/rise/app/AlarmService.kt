@@ -91,13 +91,16 @@ class AlarmService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         Log.d(TAG, "AlarmService destroyed")
-        stopAlarm()
+        // The system tears down the foreground notification when the service
+        // is destroyed; don't call stopForeground/stopSelf from here (#95).
+        releaseResources()
     }
-    
+
     /**
-     * Stop alarm sound, vibration, and release resources
+     * Stop alarm sound, vibration, and release resources. The service itself
+     * is stopped by the caller (or by the system on destroy).
      */
-    fun stopAlarm() {
+    private fun releaseResources() {
         isRinging = false
         
         // Stop the gentle volume ramp thread
@@ -124,9 +127,6 @@ class AlarmService : Service() {
         wakeLock = null
         
         currentAlarmId = -1
-        
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
     }
     
     /**

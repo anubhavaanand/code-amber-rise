@@ -41,9 +41,6 @@ class SleepTrackingService : Service(), SensorEventListener {
         const val EXTRA_MISSION_TYPE = "mission_type"
         const val EXTRA_DIFFICULTY = "difficulty"
 
-        /** Set when the service fired the alarm early. */
-        const val ACTION_SMART_ALARM_FIRED = "com.rise.app.SMART_ALARM_FIRED"
-
         @Volatile
         var isRunning = false
             private set
@@ -102,7 +99,14 @@ class SleepTrackingService : Service(), SensorEventListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Establish the foreground notification before any validation: a
+        // startForegroundService() call must reach startForeground() within
+        // five seconds even when the arguments turn out invalid, or the system
+        // crashes the app (#30).
+        startForeground(NOTIFICATION_ID, createNotification())
+
         if (intent == null) {
+            teardown()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -115,11 +119,11 @@ class SleepTrackingService : Service(), SensorEventListener {
 
         if (alarmId == -1 || earliestFireTime <= 0L) {
             Log.e(TAG, "Invalid arguments; stopping")
+            teardown()
             stopSelf()
             return START_NOT_STICKY
         }
 
-        startForeground(NOTIFICATION_ID, createNotification())
         isRunning = true
         fired = false
         sampleSum = 0.0
@@ -131,6 +135,7 @@ class SleepTrackingService : Service(), SensorEventListener {
         val accelerometer = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         if (accelerometer == null) {
             Log.e(TAG, "No accelerometer; stopping")
+            teardown()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -226,10 +231,6 @@ class SleepTrackingService : Service(), SensorEventListener {
             putExtra(AlarmReceiver.EXTRA_DIFFICULTY, difficulty)
         }
         startActivity(activityIntent)
-
-        applicationContext.sendBroadcast(Intent(ACTION_SMART_ALARM_FIRED).apply {
-            putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
-        })
 
         teardown()
         stopSelf()
