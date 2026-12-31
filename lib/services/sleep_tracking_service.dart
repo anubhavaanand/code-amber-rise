@@ -457,11 +457,30 @@ class SleepTrackingService {
     }
 
     final totalMin = wakeTime.difference(_bedTime!).inMinutes;
-    final efficiency =
-        totalMin > 0 ? ((totalMin - awakeMin) / totalMin * 100).round() : 0;
-    final deepRatio = totalMin > 0 ? (deepMin / totalMin * 100) : 0.0;
+    final elapsed = totalMin > 0 ? totalMin : 0;
+
+    // Each recorded phase bucket counts as 10 minutes even when tracking was
+    // shorter than that (or stopped early), so the phase totals can overshoot
+    // the real time in bed (#40). Allocate against the elapsed budget so the
+    // phases never add up to more than the session.
+    var remaining = elapsed;
+    int take(int minutes) {
+      final m = minutes < remaining ? minutes : remaining;
+      remaining -= m;
+      return m;
+    }
+
+    deepMin = take(deepMin);
+    lightMin = take(lightMin);
+    remMin = take(remMin);
+    awakeMin = take(awakeMin);
+
+    final efficiency = elapsed > 0
+        ? (((elapsed - awakeMin) / elapsed) * 100).clamp(0, 100).round()
+        : 0;
+    final deepRatio = elapsed > 0 ? (deepMin / elapsed * 100) : 0.0;
     final quality =
-        ((efficiency + deepRatio) / 2).round().clamp(0, 100);
+        (((efficiency + deepRatio) / 2).round()).clamp(0, 100);
 
     return SleepRecord.create(
       bedTime: _bedTime!,

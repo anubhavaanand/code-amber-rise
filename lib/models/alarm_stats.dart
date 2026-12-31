@@ -40,7 +40,11 @@ class AlarmStats {
   @ignore
   int get wakeDelay {
     if (actualWakeTime == null) return 0;
-    return actualWakeTime!.difference(scheduledTime).inMinutes;
+    // A smart-alarm early fire happens before scheduledTime; waking early is
+    // not a negative delay (#47), and averages must not be pulled down by it
+    // (#58).
+    final minutes = actualWakeTime!.difference(scheduledTime).inMinutes;
+    return minutes < 0 ? 0 : minutes;
   }
 }
 

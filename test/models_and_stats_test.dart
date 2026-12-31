@@ -342,12 +342,12 @@ void main() {
       expect(stats.wakeDelay, 12);
     });
 
-    test('is negative when the user wakes before the alarm', () {
+    test('clamps an early smart-alarm wake-up to zero (#47, #58)', () {
       final stats = AlarmStats.create(
         alarmId: 1,
         scheduledTime: DateTime(2026, 3, 10, 7, 0),
       )..actualWakeTime = DateTime(2026, 3, 10, 6, 45);
-      expect(stats.wakeDelay, -15);
+      expect(stats.wakeDelay, 0);
     });
   });
 
@@ -437,4 +437,50 @@ void main() {
       expect(NapPresets.getDescription(''), '');
     });
   });
+
+  group('SleepRecord maths (#37, #41)', () {
+    test('totalSleepMinutes never goes negative', () {
+      final record = SleepRecord.create(
+        bedTime: DateTime(2026, 3, 10, 22),
+        wakeTime: DateTime(2026, 3, 11, 6),
+        awakeMinutes: 900,
+      );
+      expect(record.totalSleepMinutes, 0);
+      expect(record.sleepEfficiency, 0);
+    });
+
+    test('efficiency is clamped to 0..100', () {
+      final record = SleepRecord.create(
+        bedTime: DateTime(2026, 3, 10, 22),
+        wakeTime: DateTime(2026, 3, 11, 6),
+        awakeMinutes: 30,
+      );
+      expect(record.sleepEfficiency, closeTo(93.75, 0.01));
+      expect(record.sleepEfficiency, inInclusiveRange(0, 100));
+
+      final inverted = SleepRecord.create(
+        bedTime: DateTime(2026, 3, 11, 6),
+        wakeTime: DateTime(2026, 3, 10, 22),
+      );
+      expect(inverted.sleepEfficiency, 0);
+    });
+
+    test('create clamps quality and negative phase minutes before persistence', () {
+      final record = SleepRecord.create(
+        bedTime: DateTime(2026, 3, 10, 22),
+        wakeTime: DateTime(2026, 3, 11, 6),
+        sleepQuality: 140,
+        deepSleepMinutes: -30,
+        lightSleepMinutes: -5,
+        remSleepMinutes: -1,
+        awakeMinutes: -10,
+      );
+      expect(record.sleepQuality, 100);
+      expect(record.deepSleepMinutes, 0);
+      expect(record.lightSleepMinutes, 0);
+      expect(record.remSleepMinutes, 0);
+      expect(record.awakeMinutes, 0);
+    });
+  });
+
 }
