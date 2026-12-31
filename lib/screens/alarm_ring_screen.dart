@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/alarm.dart';
@@ -34,6 +36,7 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
   int _snoozeCount = 0;
   int _maxSnoozes = 3;
   int _snoozeDurationMinutes = 5;
+  String? _missionData;
 
   /// When the mission became visible, so completion time can be recorded.
   DateTime? _missionShownAt;
@@ -78,6 +81,7 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
       _maxSnoozes = alarm.maxSnoozeCount;
       _snoozeDurationMinutes = alarm.snoozeDurationMinutes;
       _snoozeCount = alarm.currentSnoozeCount;
+      _missionData = alarm.missionData;
     });
   }
   
@@ -203,6 +207,10 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
         return BarcodeMission(
           difficulty: _difficulty,
           onComplete: _onMissionComplete,
+          missionData: _missionData,
+          onBarcodeRegistered: (code) {
+            unawaited(AlarmService.setBarcodeTarget(_alarmId, code));
+          },
         );
         
       case MissionType.photo:
