@@ -119,12 +119,6 @@ class _StatsScreenState extends State<StatsScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: const Text('Statistics & Insights'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.share),
-            onPressed: _shareStats,
-          ),
-        ],
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -578,10 +572,5 @@ class _StatsScreenState extends State<StatsScreen> {
     ).animate().fadeIn(delay: 500.ms);
   }
 
-  void _shareStats() {
-    // Share stats functionality
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Stats sharing coming soon!')),
-    );
-  }
+
 }

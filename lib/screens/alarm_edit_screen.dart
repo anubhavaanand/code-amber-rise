@@ -557,7 +557,10 @@ class _DayChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return CupertinoButton(
       padding: EdgeInsets.zero,
-      minimumSize: const Size(40, 48),
+      // 44dp is the iOS HIG minimum touch target; seven 48dp chips (336dp)
+      // would overflow the 328dp content row on a 360dp phone (#183). The
+      // visual circle stays 36dp inside the larger hit area.
+      minimumSize: const Size(44, 48),
       pressedOpacity: 0.6,
       onPressed: onTap,
       child: Container(

@@ -325,7 +325,10 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
                   child: Text(
                     'Snooze (${_snoozeDurations[_snoozeCount]} min) - ${_maxSnoozes - _snoozeCount} left',
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.5),
+                      // onSurfaceVariant (~70% white) instead of 50% white:
+                      // the only way out of the mission must meet WCAG AA
+                      // contrast on the dark background (#168).
+                      color: AppColors.onSurfaceVariant,
                       fontSize: 14,
                     ),
                   ),
