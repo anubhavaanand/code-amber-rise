@@ -127,4 +127,45 @@ void main() {
       tempDir.deleteSync(recursive: true);
     } catch (_) {}
   });
+
+  testWidgets('alarm editor has no deceptive Sound picker (#256)', (tester) async {
+    final lib = _isarLib();
+    if (lib != null) {
+      Isar.initializeIsarCore(libraries: {Abi.linuxX64: lib});
+    }
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async => true);
+
+    final tempDir = Directory.systemTemp.createTempSync('rise_no_sound_row');
+    final isar = (await tester.runAsync(
+      () => Isar.open(
+        [AlarmSchema],
+        directory: tempDir.path,
+        name: 'rise_no_sound_row',
+      ),
+    ))!;
+
+    final alarm = Alarm.create(time: DateTime(2026, 3, 10, 7, 30));
+
+    await tester.runAsync(() async {
+      await isar.writeTxn(() => isar.alarms.put(alarm));
+      await AlarmService.initialize(isar);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AlarmEditScreen(alarm: alarm, isar: isar, isNew: false),
+      ),
+    );
+    await tester.pump();
+
+    // The picker persisted soundPath but nothing ever played it, so the row
+    // was removed rather than left as a no-op control.
+    expect(find.text('Sound'), findsNothing);
+    expect(find.text('Default'), findsNothing);
+
+    try {
+      tempDir.deleteSync(recursive: true);
+    } catch (_) {}
+  });
 }
