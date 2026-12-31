@@ -95,6 +95,7 @@ flutter test
 | `CONTRIBUTING.md` | The commands, the house rules, the bug-report shape — read before your first PR |
 | `docs/FIRST_CONTRIBUTION.md` | A complete first-change walkthrough, from picking an issue to merging |
 | `docs/RELEASE.md` | Release signing, app bundle and per-ABI builds, Play declarations |
+| `docs/AUDIT_INDEX.md` | Index and live status of the 215 findings from the security and bug audit |
 | `docs/DESIGN-BRIEF.md`, `docs/design/00-foundations.md`, `docs/product-design.md` | The visual language and product decisions |
 | `LICENSE` | PolyForm Noncommercial 1.0.0 — noncommercial use only, commercial use needs a separate license |
 | `android/app/build.gradle.kts` | The real SDK levels |

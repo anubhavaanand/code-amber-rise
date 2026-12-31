@@ -92,6 +92,8 @@ the [SIL Open Font License 1.1](assets/fonts/OFL.txt).
 <a href="CONTRIBUTING.md">🤝 contributing</a>
 &nbsp;·&nbsp;
 <a href="docs/CONTRIBUTOR_GUIDE.md">🧭 contributor guide</a>
+&nbsp;·&nbsp;
+<a href="docs/AUDIT_INDEX.md">🔎 audit index</a>
 </sub>
 
 </div>
