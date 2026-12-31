@@ -26,6 +26,7 @@ class AlarmService : Service() {
         private const val NOTIFICATION_ID = 1001
         private const val CHANNEL_ID = "alarm_service_channel"
         private const val WAKE_LOCK_TAG = "Rise::AlarmWakeLock"
+        private const val PREF_ORIGINAL_VOLUME = "original_volume"
         
         var isRinging = false
             private set
@@ -38,7 +39,10 @@ class AlarmService : Service() {
     private var vibrator: Vibrator? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var audioManager: AudioManager? = null
-    private var originalVolume: Int = 0
+    // Null until setMaxVolume captures the device's alarm volume; a missing
+    // value must not be "restored" as 0, which would mute the alarm stream
+    // permanently (#16).
+    private var originalVolume: Int? = null
     private var rampThread: android.os.HandlerThread? = null
     
     override fun onCreate() {
@@ -53,12 +57,27 @@ class AlarmService : Service() {
         
         // Initialize vibrator
         vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+
+        // If a previous alarm process died while ringing, the saved original
+        // alarm volume was never restored; restore it now (#17).
+        restorePersistedVolume()
     }
     
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Log.d(TAG, "AlarmService started")
         
         val alarmId = intent?.getIntExtra(AlarmReceiver.EXTRA_ALARM_ID, -1) ?: -1
+        if (alarmId == -1) {
+            // A START_STICKY restart arrives with a null intent (or a malformed
+            // one). Ringing an unknown alarm forever is worse than stopping
+            // (#14). Still satisfy the startForeground() contract first in
+            // case we were started through startForegroundService().
+            Log.w(TAG, "Missing alarm id; stopping instead of ringing unknown alarm")
+            startForeground(NOTIFICATION_ID, createNotification())
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         currentAlarmId = alarmId
         
         val gentleEnabled = intent?.getBooleanExtra(AlarmReceiver.EXTRA_GENTLE_ENABLED, false) ?: false
@@ -82,7 +101,8 @@ class AlarmService : Service() {
         // Start vibration
         startVibration()
         
-        // START_STICKY ensures service is recreated if killed
+        // START_STICKY can recreate the service with a null intent; the guard
+        // above stops it cleanly instead of ringing an unknown alarm (#14).
         return START_STICKY
     }
     
@@ -140,7 +160,10 @@ class AlarmService : Service() {
             PowerManager.ON_AFTER_RELEASE,
             WAKE_LOCK_TAG
         )
-        wakeLock?.acquire(10 * 60 * 1000L) // 10 minutes max
+        // The alarm can ring indefinitely until the mission is completed, so
+        // the lock must not expire after 10 minutes (#15). It is released in
+        // releaseResources() (and by the system if the process dies).
+        wakeLock?.acquire()
     }
     
     /**
@@ -151,7 +174,11 @@ class AlarmService : Service() {
      */
     private fun setMaxVolume() {
         audioManager?.let { am ->
-            originalVolume = am.getStreamVolume(AudioManager.STREAM_ALARM)
+            val current = am.getStreamVolume(AudioManager.STREAM_ALARM)
+            originalVolume = current
+            // Persist the pre-alarm volume so a process death while ringing
+            // does not leave the device alarm stream stuck at max (#17).
+            prefs().edit().putInt(PREF_ORIGINAL_VOLUME, current).apply()
             val maxVolume = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
             am.setStreamVolume(AudioManager.STREAM_ALARM, maxVolume, 0)
             Log.d(TAG, "Alarm stream volume set to max: $maxVolume")
@@ -209,12 +236,26 @@ class AlarmService : Service() {
      * Restore original volume
      */
     private fun restoreVolume() {
-        audioManager?.setStreamVolume(
-            AudioManager.STREAM_ALARM,
-            originalVolume,
-            0
-        )
+        val am = audioManager ?: return
+        val volume = originalVolume ?: prefs().getInt(PREF_ORIGINAL_VOLUME, -1)
+        if (volume < 0) return
+        am.setStreamVolume(AudioManager.STREAM_ALARM, volume, 0)
+        originalVolume = null
+        prefs().edit().remove(PREF_ORIGINAL_VOLUME).apply()
     }
+
+    /** Restore a volume left at max by a previous alarm process that died. */
+    private fun restorePersistedVolume() {
+        val am = audioManager ?: return
+        val saved = prefs().getInt(PREF_ORIGINAL_VOLUME, -1)
+        if (saved < 0) return
+        am.setStreamVolume(AudioManager.STREAM_ALARM, saved, 0)
+        prefs().edit().remove(PREF_ORIGINAL_VOLUME).apply()
+        Log.d(TAG, "Restored alarm stream volume from previous session: $saved")
+    }
+
+    private fun prefs() =
+        getSharedPreferences("rise_alarm_service", Context.MODE_PRIVATE)
     
     /**
      * Start playing alarm sound
