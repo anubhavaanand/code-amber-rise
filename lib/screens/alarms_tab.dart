@@ -43,7 +43,13 @@ class _AlarmsTabState extends State<AlarmsTab> {
 
   Future<void> _load() async {
     try {
-      final alarms = await widget.isar.alarms.where().sortByTime().findAll();
+      // Nap timers live in the same collection but are managed by the nap
+      // screen; the regular alarm list must not show them (#52).
+      final alarms = await widget.isar.alarms
+          .filter()
+          .isNapAlarmEqualTo(false)
+          .sortByTime()
+          .findAll();
       final lastNight = await widget.isar.sleepRecords
           .where()
           .sortByBedTimeDesc()
@@ -75,7 +81,7 @@ class _AlarmsTabState extends State<AlarmsTab> {
     var found = false;
 
     for (final alarm in _alarms) {
-      if (!alarm.isEnabled) continue;
+      if (!alarm.isEnabled || alarm.isNapAlarm) continue;
       final trigger = alarm.repeatDays.isEmpty
           ? alarm.time
           : AlarmService.calculateNextAlarmTime(alarm);

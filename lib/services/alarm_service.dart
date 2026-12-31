@@ -210,7 +210,9 @@ class AlarmService {
       final alarm = await _isar!.alarms.get(alarmId);
       if (alarm == null) return;
 
-      if (alarm.repeatDays.isEmpty) {
+      // A nap is short-lived: whatever repeatDays it carries, it is retired
+      // after it rings so it can never fire again (#52).
+      if (alarm.isNapAlarm || alarm.repeatDays.isEmpty) {
         // The occurrence already fired; just retire it so a boot reschedule
         // cannot re-arm a timestamp in the past. Do not call cancelAlarm here:
         // that would also cancel the wake-up check just scheduled for it.
@@ -234,7 +236,9 @@ class AlarmService {
     if (_isar == null) return;
     try {
       final alarm = await _isar!.alarms.get(alarmId);
-      if (alarm == null || alarm.repeatDays.isEmpty) return;
+      if (alarm == null || alarm.isNapAlarm || alarm.repeatDays.isEmpty) {
+        return;
+      }
       await scheduleAlarm(alarm, after: firedAt ?? DateTime.now());
     } catch (e) {
       logError('❌ Error rearming alarm $alarmId after snooze: $e');
@@ -249,9 +253,12 @@ class AlarmService {
   static Future<void> rescheduleAllAlarms() async {
     if (_isar == null) return;
 
+    // Nap alarms are short-lived and managed by the nap screen; they are never
+    // re-armed at boot (#52).
     final alarms = await _isar!.alarms
         .filter()
         .isEnabledEqualTo(true)
+        .isNapAlarmEqualTo(false)
         .findAll();
 
     logDebug('🔄 Rescheduling ${alarms.length} active alarms...');
