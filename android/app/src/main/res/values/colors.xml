@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Rise's deep background colour (#070A0E), used by the launch window so
+         it matches the first Flutter frame instead of flashing white (#86). -->
+    <color name="rise_background">#FF070A0E</color>
+</resources>
