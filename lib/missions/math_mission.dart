@@ -7,11 +7,16 @@ import 'mission_utils.dart';
 class MathMission extends StatefulWidget {
   final int difficulty; // 1-5
   final VoidCallback onComplete;
+
+  /// Called when the user submits a wrong answer, so the ring screen can
+  /// count failed attempts (#20, #255).
+  final VoidCallback? onAttemptFailed;
   
   const MathMission({
     Key? key,
     required this.difficulty,
     required this.onComplete,
+    this.onAttemptFailed,
   }) : super(key: key);
 
   @override
@@ -127,6 +132,7 @@ class _MathMissionState extends State<MathMission> {
 
     if (userAnswer == null) {
       setState(() => _showError = true);
+      widget.onAttemptFailed?.call();
       Future.delayed(const Duration(milliseconds: 300), () {
         if (mounted) setState(() => _showError = false);
       });
@@ -163,6 +169,7 @@ class _MathMissionState extends State<MathMission> {
       // Wrong answer - shake and show error
       setState(() => _showError = true);
       _answerController.clear();
+      widget.onAttemptFailed?.call();
 
       Future.delayed(const Duration(milliseconds: 300), () {
         if (mounted) setState(() => _showError = false);

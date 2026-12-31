@@ -31,11 +31,15 @@ bool poseHasSubject(List<Pose> poses) {
 class PhotoMission extends StatefulWidget {
   final int difficulty; // 1-5
   final VoidCallback onComplete;
+
+  /// Called when a captured photo fails the person check (#20, #255).
+  final VoidCallback? onAttemptFailed;
   
   const PhotoMission({
     Key? key,
     required this.difficulty,
     required this.onComplete,
+    this.onAttemptFailed,
   }) : super(key: key);
 
   @override
@@ -178,6 +182,7 @@ class _PhotoMissionState extends State<PhotoMission> {
           _captureError =
               'No person detected. Hold the phone so your face and shoulders are visible.';
         });
+        widget.onAttemptFailed?.call();
         return;
       }
 

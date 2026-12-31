@@ -7,11 +7,16 @@ import 'mission_utils.dart';
 class MemoryMission extends StatefulWidget {
   final int difficulty; // 1-5
   final VoidCallback onComplete;
+
+  /// Called when two flipped cards do not match, for attempt counting
+  /// (#20, #255).
+  final VoidCallback? onAttemptFailed;
   
   const MemoryMission({
     Key? key,
     required this.difficulty,
     required this.onComplete,
+    this.onAttemptFailed,
   }) : super(key: key);
 
   @override
@@ -115,6 +120,7 @@ class _MemoryMissionState extends State<MemoryMission> {
       }
     } else {
       // No match, flip back
+      widget.onAttemptFailed?.call();
       setState(() {
         first.isFlipped = false;
         second.isFlipped = false;

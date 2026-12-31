@@ -120,6 +120,12 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
     }
   }
   
+  /// A mission attempt was failed and is being retried; count it so the
+  /// recorded outcome reflects real attempts (#20, #255).
+  void _onMissionAttemptFailed() {
+    _missionAttempts++;
+  }
+
   void _onMissionComplete() async {
     final missionSeconds = _missionShownAt == null
         ? 0
@@ -217,6 +223,7 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
         return MathMission(
           difficulty: _difficulty,
           onComplete: _onMissionComplete,
+          onAttemptFailed: _onMissionAttemptFailed,
         );
         
       case MissionType.shake:
@@ -229,12 +236,14 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
         return MemoryMission(
           difficulty: _difficulty,
           onComplete: _onMissionComplete,
+          onAttemptFailed: _onMissionAttemptFailed,
         );
         
       case MissionType.typing:
         return TypingMission(
           difficulty: _difficulty,
           onComplete: _onMissionComplete,
+          onAttemptFailed: _onMissionAttemptFailed,
         );
         
       case MissionType.barcode:
@@ -245,12 +254,14 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
           onBarcodeRegistered: (code) {
             unawaited(AlarmService.setBarcodeTarget(_alarmId, code));
           },
+          onAttemptFailed: _onMissionAttemptFailed,
         );
         
       case MissionType.photo:
         return PhotoMission(
           difficulty: _difficulty,
           onComplete: _onMissionComplete,
+          onAttemptFailed: _onMissionAttemptFailed,
         );
         
       case MissionType.walking:

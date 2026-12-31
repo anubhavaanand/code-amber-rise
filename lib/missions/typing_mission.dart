@@ -23,11 +23,16 @@ class NoPasteTextInputFormatter extends TextInputFormatter {
 class TypingMission extends StatefulWidget {
   final int difficulty; // 1-5
   final VoidCallback onComplete;
+
+  /// Called when the typed input does not match, for attempt counting
+  /// (#20, #255).
+  final VoidCallback? onAttemptFailed;
   
   const TypingMission({
     Key? key,
     required this.difficulty,
     required this.onComplete,
+    this.onAttemptFailed,
   }) : super(key: key);
 
   @override
@@ -169,6 +174,7 @@ class _TypingMissionState extends State<TypingMission> {
     } else {
       // Wrong input
       setState(() => _showError = true);
+      widget.onAttemptFailed?.call();
       Future.delayed(const Duration(milliseconds: 500), () {
         if (mounted) {
           setState(() => _showError = false);

@@ -45,6 +45,9 @@ class BarcodeMission extends StatefulWidget {
   final String? missionData; // Alarm.missionData JSON, per-alarm config
   final ValueChanged<String>? onBarcodeRegistered;
 
+  /// Called when a scanned barcode is not the registered one (#20, #255).
+  final VoidCallback? onAttemptFailed;
+
   const BarcodeMission({
     Key? key,
     required this.difficulty,
@@ -52,6 +55,7 @@ class BarcodeMission extends StatefulWidget {
     this.registeredBarcode,
     this.missionData,
     this.onBarcodeRegistered,
+    this.onAttemptFailed,
   }) : super(key: key);
 
   @override
@@ -146,6 +150,7 @@ class _BarcodeMissionState extends State<BarcodeMission> {
             _isScanning = false;
             _showError = true;
           });
+          widget.onAttemptFailed?.call();
           Future.delayed(const Duration(milliseconds: 500), () {
             if (!mounted) return;
             setState(() {
