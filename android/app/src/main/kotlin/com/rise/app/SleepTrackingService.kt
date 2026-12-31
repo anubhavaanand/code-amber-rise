@@ -61,10 +61,16 @@ class SleepTrackingService : Service(), SensorEventListener {
                 putExtra(EXTRA_MISSION_TYPE, missionType)
                 putExtra(EXTRA_DIFFICULTY, difficulty)
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (e: IllegalStateException) {
+                // Background-start restrictions (Android 12+): failing to
+                // start tracking just means no smart wake-up, not a crash (#97).
+                Log.w(TAG, "Smart-alarm tracking not allowed to start", e)
             }
         }
 

@@ -40,7 +40,7 @@ class BootReceiver : BroadcastReceiver() {
         val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
         launchIntent?.let {
             it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            it.putExtra("reschedule_alarms", true)
+            InternalLaunch.rescheduleRequested = true
             context.startActivity(it)
         }
         

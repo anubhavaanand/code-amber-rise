@@ -161,38 +161,59 @@ class MainActivity : FlutterActivity() {
     }
     
     private fun handleIntent(intent: Intent?, coldStart: Boolean) {
-        if (intent == null) return
-        
-        // Check if launched from boot receiver for rescheduling
-        if (intent.getBooleanExtra("reschedule_alarms", false)) {
+        // Alarm data is never read from launch intent extras: MainActivity is
+        // exported as the launcher, so any app could inject a route/alarmId/
+        // difficulty (#93). AlarmRingActivity and BootReceiver are in this
+        // process and hand over through InternalLaunch instead.
+        if (InternalLaunch.rescheduleRequested) {
+            InternalLaunch.rescheduleRequested = false
             flutterEngine?.dartExecutor?.binaryMessenger?.let { messenger ->
                 MethodChannel(messenger, CHANNEL).invokeMethod("rescheduleAlarms", null)
             }
             return
         }
-        
-        // Check if launched from alarm ring activity
-        val route = intent.getStringExtra("route")
-        if (route == "/alarm-ring") {
-            val alarmData = mapOf(
-                "alarmId" to intent.getIntExtra("alarmId", 0),
-                "missionType" to (intent.getStringExtra("missionType") ?: "math"),
-                "difficulty" to intent.getIntExtra("difficulty", 3),
-                "scheduledTime" to intent.getLongExtra("scheduledTime", 0L)
-            )
-            
-            if (coldStart) {
-                // Dart's launchAlarm handler is not registered yet when the
-                // engine first configures, so an eager push here is dropped.
-                // Retain the data for the getInitialIntent pull that
-                // _RiseAppState performs at startup instead (#12).
-                pendingAlarmData = alarmData
-            } else {
-                // Warm start: Dart is already running and listening.
-                flutterEngine?.dartExecutor?.binaryMessenger?.let { messenger ->
-                    MethodChannel(messenger, INTENT_CHANNEL).invokeMethod("launchAlarm", alarmData)
-                }
+
+        val alarmData = InternalLaunch.alarmData ?: return
+        InternalLaunch.alarmData = null
+
+        if (coldStart) {
+            // Dart's launchAlarm handler is not registered yet when the
+            // engine first configures, so an eager push here is dropped.
+            // Retain the data for the getInitialIntent pull that
+            // _RiseAppState performs at startup instead (#12).
+            pendingAlarmData = alarmData
+        } else {
+            // Warm start: Dart is already running and listening.
+            flutterEngine?.dartExecutor?.binaryMessenger?.let { messenger ->
+                MethodChannel(messenger, INTENT_CHANNEL).invokeMethod("launchAlarm", alarmData)
             }
         }
+    }
+}
+
+/**
+ * In-process hand-off from AlarmRingActivity / BootReceiver to MainActivity.
+ * Only code inside the app process can set these, unlike intent extras on an
+ * exported activity (#93).
+ */
+object InternalLaunch {
+    @Volatile
+    var alarmData: Map<String, Any?>? = null
+
+    @Volatile
+    var rescheduleRequested: Boolean = false
+
+    fun setAlarm(
+        alarmId: Int,
+        missionType: String,
+        difficulty: Int,
+        scheduledTime: Long,
+    ) {
+        alarmData = mapOf(
+            "alarmId" to alarmId,
+            "missionType" to missionType,
+            "difficulty" to difficulty.coerceIn(1, 5),
+            "scheduledTime" to scheduledTime,
+        )
     }
 }

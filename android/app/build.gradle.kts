@@ -32,6 +32,12 @@ android {
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // #203: only ship the ABIs Flutter supports; Play derives its
+        // compatibility list from this when no filters are set. Build local
+        // per-ABI APKs with `flutter build apk --release --split-per-abi`.
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+        }
     }
 
     signingConfigs {

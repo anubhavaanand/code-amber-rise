@@ -22,6 +22,8 @@ class AlarmReceiver : BroadcastReceiver() {
         const val EXTRA_DIFFICULTY = "difficulty"
         const val EXTRA_GENTLE_ENABLED = "gentle_enabled"
         const val EXTRA_GENTLE_DURATION_MS = "gentle_duration_ms"
+        private const val FALLBACK_CHANNEL_ID = "alarm_fallback_channel"
+        private const val FALLBACK_NOTIFICATION_ID_OFFSET = 20_000
     }
     
     override fun onReceive(context: Context, intent: Intent) {
@@ -58,15 +60,25 @@ class AlarmReceiver : BroadcastReceiver() {
             putExtra(EXTRA_GENTLE_DURATION_MS, gentleDurationMs)
         }
         
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            context.startForegroundService(serviceIntent)
-        } else {
-            context.startService(serviceIntent)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(serviceIntent)
+            } else {
+                context.startService(serviceIntent)
+            }
+        } catch (e: IllegalStateException) {
+            // Android 12+ throws ForegroundServiceStartNotAllowedException (an
+            // IllegalStateException) when the app is restricted. Losing the
+            // alarm is worse than a degraded notification, so fall back to a
+            // full-screen notification that opens the ring screen (#97).
+            Log.e(TAG, "Could not start alarm service; posting fallback notification", e)
+            showFallbackNotification(context, alarmId, missionType, difficulty)
         }
-        
-        // Launch full-screen activity
+
+        // Launch full-screen activity. Background-activity limits can block
+        // this too; the service/notification is still the alarm (#97).
         val activityIntent = Intent(context, AlarmRingActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or 
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
                     Intent.FLAG_ACTIVITY_NO_HISTORY
             putExtra(EXTRA_ALARM_ID, alarmId)
@@ -74,7 +86,56 @@ class AlarmReceiver : BroadcastReceiver() {
             putExtra(EXTRA_MISSION_TYPE, missionType)
             putExtra(EXTRA_DIFFICULTY, difficulty)
         }
-        context.startActivity(activityIntent)
+        try {
+            context.startActivity(activityIntent)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Could not launch alarm screen; falling back to notification", e)
+            showFallbackNotification(context, alarmId, missionType, difficulty)
+        }
+    }
+
+    /** High-priority notification when the foreground service cannot start (#97). */
+    private fun showFallbackNotification(
+        context: Context,
+        alarmId: Int,
+        missionType: String,
+        difficulty: Int,
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            manager.createNotificationChannel(
+                android.app.NotificationChannel(
+                    FALLBACK_CHANNEL_ID,
+                    "Ringing alarm fallback",
+                    android.app.NotificationManager.IMPORTANCE_HIGH,
+                ).apply { description = "Shown if the alarm service cannot start" }
+            )
+        }
+        val ringIntent = Intent(context, AlarmRingActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_NO_HISTORY
+            putExtra(EXTRA_ALARM_ID, alarmId)
+            putExtra(EXTRA_MISSION_TYPE, missionType)
+            putExtra(EXTRA_DIFFICULTY, difficulty)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            alarmId,
+            ringIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = androidx.core.app.NotificationCompat.Builder(context, FALLBACK_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle("Alarm ringing")
+            .setContentText("Tap to dismiss the alarm")
+            .setPriority(androidx.core.app.NotificationCompat.PRIORITY_MAX)
+            .setCategory(androidx.core.app.NotificationCompat.CATEGORY_ALARM)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+        (context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager)
+            .notify(FALLBACK_NOTIFICATION_ID_OFFSET + alarmId, notification)
     }
 }
 
