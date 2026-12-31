@@ -307,6 +307,18 @@ class AlarmService {
     return lowerBound.isBefore(trigger) ? lowerBound : trigger;
   }
 
+  /// Persist the snooze counter on an alarm so snooze state survives a
+  /// restart (#158).
+  static Future<void> setSnoozeCount(int alarmId, int count) async {
+    if (_isar == null) return;
+    final alarm = await _isar!.alarms.get(alarmId);
+    if (alarm == null) return;
+    alarm.currentSnoozeCount = count;
+    await _isar!.writeTxn(() async {
+      await _isar!.alarms.put(alarm);
+    });
+  }
+
   /// Record one alarm outcome.
   ///
   /// Nothing wrote `AlarmStats` before, so snooze counts, wake delay and

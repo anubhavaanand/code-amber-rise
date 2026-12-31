@@ -32,8 +32,8 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
   bool _missionStarted = false;
   bool _initialized = false;
   int _snoozeCount = 0;
-  static const int _maxSnoozes = 3;
-  static const List<int> _snoozeDurations = [9, 5, 3]; // Decreasing snooze times
+  int _maxSnoozes = 3;
+  int _snoozeDurationMinutes = 5;
 
   /// When the mission became visible, so completion time can be recorded.
   DateTime? _missionShownAt;
@@ -65,6 +65,20 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
     
     // Keep screen on
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive);
+
+    _loadAlarmConfig();
+  }
+
+  /// Read the per-alarm snooze settings (and any already-spent snoozes) so
+  /// the ring screen honours maxSnoozeCount / snoozeDurationMinutes (#9, #158).
+  Future<void> _loadAlarmConfig() async {
+    final alarm = await AlarmService.getAlarm(_alarmId);
+    if (alarm == null || !mounted) return;
+    setState(() {
+      _maxSnoozes = alarm.maxSnoozeCount;
+      _snoozeDurationMinutes = alarm.snoozeDurationMinutes;
+      _snoozeCount = alarm.currentSnoozeCount;
+    });
   }
   
   @override
@@ -126,6 +140,8 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
     // Re-arm a repeating alarm for its next occurrence (or retire a one-time
     // alarm). AlarmManager schedules are one-shot, so nothing else does this.
     await AlarmService.rearmAfterDismiss(_alarmId, firedAt: _firedAt);
+    // A dismissed alarm starts its next cycle with no snoozes spent (#158).
+    await AlarmService.setSnoozeCount(_alarmId, 0);
     
     // Show success message
     if (mounted) {
@@ -297,6 +313,9 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
                   onPressed: () {
                     setState(() {
                       _missionStarted = true;
+                      // Starting the mission is the reference instant for
+                      // missionSuccessTime (#19).
+                      _missionShownAt = DateTime.now();
                     });
                   },
                   style: ElevatedButton.styleFrom(
@@ -323,7 +342,7 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
                 TextButton(
                   onPressed: _handleSnooze,
                   child: Text(
-                    'Snooze (${_snoozeDurations[_snoozeCount]} min) - ${_maxSnoozes - _snoozeCount} left',
+                    'Snooze ($_snoozeDurationMinutes min) - ${_maxSnoozes - _snoozeCount} left',
                     style: TextStyle(
                       // onSurfaceVariant (~70% white) instead of 50% white:
                       // the only way out of the mission must meet WCAG AA
@@ -344,9 +363,10 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
   void _handleSnooze() async {
     if (_snoozeCount >= _maxSnoozes) return;
     
-    final snoozeDuration = _snoozeDurations[_snoozeCount];
+    final snoozeDuration = _snoozeDurationMinutes;
     _snoozeCount++;
-    
+    await AlarmService.setSnoozeCount(_alarmId, _snoozeCount);
+
     // Stop current alarm
     await AlarmService.stopAlarm();
 

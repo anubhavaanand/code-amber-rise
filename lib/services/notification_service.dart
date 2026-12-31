@@ -74,9 +74,17 @@ class NotificationService {
       bedtime.minute,
     );
 
-    // If the time has already passed today, schedule for tomorrow.
+    // If the time has already passed today, schedule for tomorrow. Use
+    // calendar-date arithmetic so DST shifts keep the wall-clock time (#45).
     if (scheduled.isBefore(now)) {
-      scheduled = scheduled.add(const Duration(days: 1));
+      scheduled = tz.TZDateTime(
+        tz.local,
+        now.year,
+        now.month,
+        now.day + 1,
+        bedtime.hour,
+        bedtime.minute,
+      );
     }
 
     await _notifications.zonedSchedule(

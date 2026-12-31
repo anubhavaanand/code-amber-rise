@@ -432,9 +432,13 @@ void main() {
       expect(NapPresets.getDescription('Extended Rest'), 'Two full sleep cycles');
     });
 
+    test('Custom has a description (#218)', () {
+      expect(NapPresets.getDescription('Custom'), 'Custom nap length you choose');
+    });
+
     test('getDescription returns empty string for unknown names', () {
-      expect(NapPresets.getDescription('Custom'), '');
       expect(NapPresets.getDescription(''), '');
+      expect(NapPresets.getDescription('Unknown'), '');
     });
   });
 
