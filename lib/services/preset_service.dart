@@ -1,6 +1,9 @@
+import 'package:flutter/material.dart' show TimeOfDay;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/persona_preset.dart';
+import 'notification_service.dart';
+import 'sleep_tracking_service.dart';
 
 /// Applies persona presets to the settings store.
 ///
@@ -60,6 +63,45 @@ class PresetService {
     await prefs.setString(_presetIdKey, preset.id);
     await prefs.setString(_frictionKey, preset.friction.storageValue);
     await prefs.setBool(_presetAppliedKey, true);
+  }
+
+  /// Applies [preset] and pushes the result into the running services (#121).
+  ///
+  /// [applyPreset] only writes SharedPreferences. Onboarding and Settings both
+  /// use this so the sleep-tracking service reloads its settings and the
+  /// bedtime reminder is scheduled (or cancelled) immediately, instead of
+  /// waiting for the next launch.
+  static Future<void> applyAndRefresh(PersonaPreset preset) async {
+    await applyPreset(preset);
+    await refreshRunningServices();
+  }
+
+  /// Re-reads the sleep settings from prefs into any running service and
+  /// syncs the bedtime reminder notification with them.
+  static Future<void> refreshRunningServices() async {
+    final service = SleepTrackingService.maybeInstance;
+    late final bool reminderEnabled;
+    late final TimeOfDay bedtime;
+
+    if (service != null) {
+      await service.reloadSettings();
+      reminderEnabled = service.bedtimeReminderEnabled;
+      bedtime = service.bedtime;
+    } else {
+      // No service yet (e.g. a pure unit test): honour the stored values.
+      final prefs = await SharedPreferences.getInstance();
+      reminderEnabled = prefs.getBool('bedtime_reminder') ?? false;
+      bedtime = SleepTrackingService.bedtimeFromStored(
+        hour: prefs.getInt('bedtime_hour'),
+        minute: prefs.getInt('bedtime_minute'),
+      );
+    }
+
+    if (reminderEnabled) {
+      await NotificationService.scheduleBedtimeReminder(bedtime);
+    } else {
+      await NotificationService.cancelBedtimeReminder();
+    }
   }
 
   /// Whether a preset has ever been applied. Used to decide whether onboarding

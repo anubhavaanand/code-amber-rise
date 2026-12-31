@@ -123,6 +123,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // Selecting a persona re-applies its defaults, which is a deliberate,
     // confirmed action - the same rule as onboarding.
     await PresetService.applyPreset(selected);
+    // Same as onboarding: the preset must reach the running services (#121).
+    await PresetService.refreshRunningServices();
     await _load();
   }
 
