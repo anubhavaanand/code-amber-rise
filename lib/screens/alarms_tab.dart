@@ -198,9 +198,11 @@ class _AlarmsTabState extends State<AlarmsTab> {
     );
   }
 
-  int get _bedtimeHour => _lastNight?.bedTime.hour ?? 23;
+  // The Tonight card is a suggestion based on the user's configured bedtime,
+  // not the actual time they went to bed on the last recorded night (#115).
+  int get _bedtimeHour => SleepTrackingService.configuredBedtime.hour;
 
-  int get _bedtimeMinute => _lastNight?.bedTime.minute ?? 0;
+  int get _bedtimeMinute => SleepTrackingService.configuredBedtime.minute;
 }
 
 class _LastNightCard extends StatelessWidget {
@@ -338,18 +340,23 @@ class _PhaseBar extends StatelessWidget {
       );
     }
 
+    // Zero-duration phases are skipped rather than rendered as a minimum-width
+    // sliver, which misrepresented the night (#66).
+    final segments = <Widget>[];
+    void addSegment(int minutes, Color color) {
+      if (minutes > 0) segments.add(_seg(minutes / total, color));
+    }
+
+    addSegment(deep, AppColors.phaseDeep);
+    addSegment(light, AppColors.phaseLight);
+    addSegment(rem, AppColors.phaseRem);
+    addSegment(awake, AppColors.phaseAwake);
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(5),
       child: SizedBox(
         height: 10,
-        child: Row(
-          children: [
-            _seg(deep / total, AppColors.phaseDeep),
-            _seg(light / total, AppColors.phaseLight),
-            _seg(rem / total, AppColors.phaseRem),
-            _seg(awake / total, AppColors.phaseAwake),
-          ],
-        ),
+        child: Row(children: segments),
       ),
     );
   }
