@@ -55,6 +55,9 @@ class _RiseAppState extends State<RiseApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    // The service outlives the UI only while the app does; release its
+    // stream, sensor subscriptions and timers with the root widget (#148).
+    SleepTrackingService.disposeInstance();
     super.dispose();
   }
 
@@ -119,6 +122,10 @@ class _RiseAppState extends State<RiseApp> with WidgetsBindingObserver {
       }
     } else if (state == AppLifecycleState.paused) {
       SleepTrackingService.instance.onAppBackground();
+    } else if (state == AppLifecycleState.inactive) {
+      // Re-check as soon as the app stops being interactive too (#220): the
+      // bedtime window may have opened while the app was in the foreground.
+      SleepTrackingService.instance.refreshAutoDetection();
     }
   }
 

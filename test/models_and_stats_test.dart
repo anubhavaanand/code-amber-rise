@@ -295,14 +295,14 @@ void main() {
       expect(SleepPhase.awake.displayName, 'Awake');
       expect(SleepPhase.light.displayName, 'Light Sleep');
       expect(SleepPhase.deep.displayName, 'Deep Sleep');
-      expect(SleepPhase.rem.displayName, 'REM Sleep');
+      expect(SleepPhase.unknown.displayName, 'Unknown');
     });
 
     test('color for all four phases', () {
       expect(SleepPhase.awake.color, 0xFFFF3366);
       expect(SleepPhase.light.color, 0xFF00F5FF);
       expect(SleepPhase.deep.color, 0xFF6366F1);
-      expect(SleepPhase.rem.color, 0xFFFF00FF);
+      expect(SleepPhase.unknown.color, 0xFF8E8E93);
     });
   });
 

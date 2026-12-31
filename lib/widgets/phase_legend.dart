@@ -2,16 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// The four sleep phases, in hypnogram order.
-enum LegendPhase { awake, rem, light, deep }
+/// The sleep phases shown in the hypnogram and breakdown — awake, light and
+/// deep. REM is not included: actigraphy cannot observe it (#153).
+enum LegendPhase { awake, light, deep }
 
 /// Maps a phase to its legend colour.
 Color legendColor(LegendPhase phase) {
   switch (phase) {
     case LegendPhase.awake:
       return AppColors.phaseAwake;
-    case LegendPhase.rem:
-      return AppColors.phaseRem;
     case LegendPhase.light:
       return AppColors.phaseLight;
     case LegendPhase.deep:
@@ -24,8 +23,6 @@ String legendLabel(LegendPhase phase) {
   switch (phase) {
     case LegendPhase.awake:
       return 'Awake';
-    case LegendPhase.rem:
-      return 'REM';
     case LegendPhase.light:
       return 'Light';
     case LegendPhase.deep:
@@ -73,7 +70,7 @@ class PhaseLegendItem extends StatelessWidget {
   }
 }
 
-/// The full four-phase legend, in hypnogram order.
+/// The full phase legend, in hypnogram order.
 class PhaseLegend extends StatelessWidget {
   const PhaseLegend({super.key, this.gap = 14});
 
@@ -84,7 +81,6 @@ class PhaseLegend extends StatelessWidget {
   Widget build(BuildContext context) {
     const phases = [
       LegendPhase.awake,
-      LegendPhase.rem,
       LegendPhase.light,
       LegendPhase.deep,
     ];

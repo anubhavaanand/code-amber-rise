@@ -42,28 +42,33 @@ const SleepRecordSchema = CollectionSchema(
       name: r'movementData',
       type: IsarType.doubleList,
     ),
-    r'notes': PropertySchema(
+    r'movementTimestamps': PropertySchema(
       id: 5,
+      name: r'movementTimestamps',
+      type: IsarType.longList,
+    ),
+    r'notes': PropertySchema(
+      id: 6,
       name: r'notes',
       type: IsarType.string,
     ),
     r'remSleepMinutes': PropertySchema(
-      id: 6,
+      id: 7,
       name: r'remSleepMinutes',
       type: IsarType.long,
     ),
     r'sleepQuality': PropertySchema(
-      id: 7,
+      id: 8,
       name: r'sleepQuality',
       type: IsarType.long,
     ),
     r'smartAlarmUsed': PropertySchema(
-      id: 8,
+      id: 9,
       name: r'smartAlarmUsed',
       type: IsarType.bool,
     ),
     r'wakeTime': PropertySchema(
-      id: 9,
+      id: 10,
       name: r'wakeTime',
       type: IsarType.dateTime,
     )
@@ -89,6 +94,7 @@ int _sleepRecordEstimateSize(
 ) {
   var bytesCount = offsets.last;
   bytesCount += 3 + object.movementData.length * 8;
+  bytesCount += 3 + object.movementTimestamps.length * 8;
   {
     final value = object.notes;
     if (value != null) {
@@ -109,11 +115,12 @@ void _sleepRecordSerialize(
   writer.writeLong(offsets[2], object.deepSleepMinutes);
   writer.writeLong(offsets[3], object.lightSleepMinutes);
   writer.writeDoubleList(offsets[4], object.movementData);
-  writer.writeString(offsets[5], object.notes);
-  writer.writeLong(offsets[6], object.remSleepMinutes);
-  writer.writeLong(offsets[7], object.sleepQuality);
-  writer.writeBool(offsets[8], object.smartAlarmUsed);
-  writer.writeDateTime(offsets[9], object.wakeTime);
+  writer.writeLongList(offsets[5], object.movementTimestamps);
+  writer.writeString(offsets[6], object.notes);
+  writer.writeLong(offsets[7], object.remSleepMinutes);
+  writer.writeLong(offsets[8], object.sleepQuality);
+  writer.writeBool(offsets[9], object.smartAlarmUsed);
+  writer.writeDateTime(offsets[10], object.wakeTime);
 }
 
 SleepRecord _sleepRecordDeserialize(
@@ -129,11 +136,12 @@ SleepRecord _sleepRecordDeserialize(
   object.id = id;
   object.lightSleepMinutes = reader.readLong(offsets[3]);
   object.movementData = reader.readDoubleList(offsets[4]) ?? [];
-  object.notes = reader.readStringOrNull(offsets[5]);
-  object.remSleepMinutes = reader.readLong(offsets[6]);
-  object.sleepQuality = reader.readLong(offsets[7]);
-  object.smartAlarmUsed = reader.readBool(offsets[8]);
-  object.wakeTime = reader.readDateTime(offsets[9]);
+  object.movementTimestamps = reader.readLongList(offsets[5]) ?? [];
+  object.notes = reader.readStringOrNull(offsets[6]);
+  object.remSleepMinutes = reader.readLong(offsets[7]);
+  object.sleepQuality = reader.readLong(offsets[8]);
+  object.smartAlarmUsed = reader.readBool(offsets[9]);
+  object.wakeTime = reader.readDateTime(offsets[10]);
   return object;
 }
 
@@ -155,14 +163,16 @@ P _sleepRecordDeserializeProp<P>(
     case 4:
       return (reader.readDoubleList(offset) ?? []) as P;
     case 5:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readLongList(offset) ?? []) as P;
     case 6:
-      return (reader.readLong(offset)) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 7:
       return (reader.readLong(offset)) as P;
     case 8:
-      return (reader.readBool(offset)) as P;
+      return (reader.readLong(offset)) as P;
     case 9:
+      return (reader.readBool(offset)) as P;
+    case 10:
       return (reader.readDateTime(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -684,6 +694,151 @@ extension SleepRecordQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.listLength(
         r'movementData',
+        lower,
+        includeLower,
+        upper,
+        includeUpper,
+      );
+    });
+  }
+
+  QueryBuilder<SleepRecord, SleepRecord, QAfterFilterCondition>
+      movementTimestampsElementEqualTo(int value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'movementTimestamps',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<SleepRecord, SleepRecord, QAfterFilterCondition>
+      movementTimestampsElementGreaterThan(
+    int value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'movementTimestamps',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<SleepRecord, SleepRecord, QAfterFilterCondition>
+      movementTimestampsElementLessThan(
+    int value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'movementTimestamps',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<SleepRecord, SleepRecord, QAfterFilterCondition>
+      movementTimestampsElementBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'movementTimestamps',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<SleepRecord, SleepRecord, QAfterFilterCondition>
+      movementTimestampsLengthEqualTo(int length) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'movementTimestamps',
+        length,
+        true,
+        length,
+        true,
+      );
+    });
+  }
+
+  QueryBuilder<SleepRecord, SleepRecord, QAfterFilterCondition>
+      movementTimestampsIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'movementTimestamps',
+        0,
+        true,
+        0,
+        true,
+      );
+    });
+  }
+
+  QueryBuilder<SleepRecord, SleepRecord, QAfterFilterCondition>
+      movementTimestampsIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'movementTimestamps',
+        0,
+        false,
+        999999,
+        true,
+      );
+    });
+  }
+
+  QueryBuilder<SleepRecord, SleepRecord, QAfterFilterCondition>
+      movementTimestampsLengthLessThan(
+    int length, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'movementTimestamps',
+        0,
+        true,
+        length,
+        include,
+      );
+    });
+  }
+
+  QueryBuilder<SleepRecord, SleepRecord, QAfterFilterCondition>
+      movementTimestampsLengthGreaterThan(
+    int length, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'movementTimestamps',
+        length,
+        include,
+        999999,
+        true,
+      );
+    });
+  }
+
+  QueryBuilder<SleepRecord, SleepRecord, QAfterFilterCondition>
+      movementTimestampsLengthBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'movementTimestamps',
         lower,
         includeLower,
         upper,
@@ -1309,6 +1464,13 @@ extension SleepRecordQueryWhereDistinct
     });
   }
 
+  QueryBuilder<SleepRecord, SleepRecord, QDistinct>
+      distinctByMovementTimestamps() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'movementTimestamps');
+    });
+  }
+
   QueryBuilder<SleepRecord, SleepRecord, QDistinct> distinctByNotes(
       {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
@@ -1378,6 +1540,13 @@ extension SleepRecordQueryProperty
       movementDataProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'movementData');
+    });
+  }
+
+  QueryBuilder<SleepRecord, List<int>, QQueryOperations>
+      movementTimestampsProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'movementTimestamps');
     });
   }
 

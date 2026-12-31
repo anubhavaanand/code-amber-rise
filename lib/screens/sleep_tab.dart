@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:isar/isar.dart';
 
@@ -21,16 +23,39 @@ class SleepTab extends StatefulWidget {
   State<SleepTab> createState() => _SleepTabState();
 }
 
-class _SleepTabState extends State<SleepTab> {
+class _SleepTabState extends State<SleepTab> with WidgetsBindingObserver {
   SleepRecord? _lastNight;
   bool _tracking = false;
   bool _loading = true;
   int _recordCount = 0;
 
+  StreamSubscription<SleepTrackingState>? _stateSub;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Refresh whenever tracking state changes elsewhere (#188): stopping a
+    // session from the night clock or tracking screen emits a non-tracking
+    // state, so the tab reloads its record and averages.
+    _stateSub = SleepTrackingService.instance.stateStream.listen((state) {
+      if (!mounted) return;
+      setState(() => _tracking = state.isTracking);
+      if (!state.isTracking) _load();
+    });
     _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _stateSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _load();
   }
 
   Future<void> _load() async {
@@ -205,7 +230,10 @@ class _HypnogramCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 14),
-            Hypnogram(movement: record.movementData),
+            Hypnogram(
+              movement: record.movementData,
+              timestamps: record.movementTimestamps,
+            ),
             const SizedBox(height: 10),
             const PhaseLegend(),
           ],
@@ -228,10 +256,10 @@ class _PhaseBreakdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Removed REM from the breakdown (#153): actigraphy cannot measure it.
     final rows = <List<dynamic>>[
       ['Deep', record.deepSleepMinutes, AppColors.phaseDeep],
       ['Light', record.lightSleepMinutes, AppColors.phaseLight],
-      ['REM', record.remSleepMinutes, AppColors.phaseRem],
       ['Awake', record.awakeMinutes, AppColors.phaseAwake],
     ];
 

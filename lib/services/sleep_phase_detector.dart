@@ -18,20 +18,11 @@ library;
 
 import 'dart:math' as math;
 
-/// The sleep phase reported by the detector.
-enum SleepPhase {
-  /// Not enough data yet (during warm-up, or right after a data gap).
-  unknown,
+import '../models/sleep_record.dart';
 
-  /// Deep sleep - low movement.
-  deepSleep,
-
-  /// Light sleep - some movement.
-  lightSleep,
-
-  /// Awake - high movement.
-  awake,
-}
+/// The detector reports phases with the shared [SleepPhase] enum from
+/// `models/sleep_record.dart` (#42), so a phase read from the detector and a
+/// phase stored in a [SleepRecord] can never be mixed up.
 
 /// "Movement intensity" setting, mapping to the number of *some activity*
 /// points inside the 5 minute window that disqualify the sample from deep
@@ -198,6 +189,13 @@ class SleepPhaseDetector {
         final v = math.pow(_min(max, normalized), exponent).toDouble();
         isSomeActivity = v > someActivityThreshold;
         isHighActivity = v > highActivityThreshold;
+      } else {
+        // Warm-up fallback (#64): the normalized maximum never rose above 1.0,
+        // so the scaling gate above skipped the classifier entirely and the
+        // detector reported deep sleep even while the user moved. Judge the
+        // raw deviation directly until the maximum has a usable spread.
+        isSomeActivity = deviation > someActivityThreshold;
+        isHighActivity = deviation > highActivityThreshold;
       }
     }
 
@@ -234,8 +232,8 @@ class SleepPhaseDetector {
       final highCount = _windowSum(_highActivityWindow).round();
       final someCount = _windowSum(_someActivityWindow).round();
       _phase = (highCount < 1 && someCount < sensitivity.sensitivityChecks)
-          ? SleepPhase.deepSleep
-          : SleepPhase.lightSleep;
+          ? SleepPhase.deep
+          : SleepPhase.light;
     }
     return _phase;
   }
