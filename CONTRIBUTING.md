@@ -6,12 +6,19 @@ Bug reports and pull requests are welcome.
 
 ```bash
 flutter pub get
-flutter pub run build_runner build --delete-conflicting-outputs
-flutter analyze
+flutter analyze   # must report 0 errors
 flutter test
+flutter build apk --debug   # if you touched Kotlin or Gradle
 ```
 
-`flutter analyze` must report **0 errors**. `flutter test` must pass.
+The Isar `*.g.dart` files are committed, so a fresh clone needs no codegen.
+If you change an `@collection` model, regenerate and commit them in the same PR:
+
+```bash
+dart run build_runner build --delete-conflicting-outputs
+```
+
+CI runs the same analyzer, test and debug-build gates (`.github/workflows/test.yml`).
 
 ## House rules
 
