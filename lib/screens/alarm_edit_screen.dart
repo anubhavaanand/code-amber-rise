@@ -34,14 +34,6 @@ class AlarmEditScreen extends StatefulWidget {
 }
 
 class _AlarmEditScreenState extends State<AlarmEditScreen> {
-  static const List<Map<String, String>> _alarmSounds = [
-    {'id': 'default', 'name': 'Default'},
-    {'id': 'gentle_wake', 'name': 'Gentle wake'},
-    {'id': 'energetic_morning', 'name': 'Energetic morning'},
-    {'id': 'nature_birds', 'name': 'Nature birds'},
-    {'id': 'classic_beep', 'name': 'Classic beep'},
-  ];
-
   static const _weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
   static const _difficultyNames = [
     '',
@@ -62,7 +54,6 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
   late int _difficulty;
   late bool _wakeUpCheck;
   late Set<int> _repeatDays;
-  late String _selectedSound;
   late bool _vibrate;
 
   // Advanced.
@@ -86,7 +77,6 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
     _difficulty = alarm.missionDifficulty;
     _wakeUpCheck = alarm.wakeUpCheckEnabled;
     _repeatDays = alarm.repeatDays.toSet();
-    _selectedSound = alarm.soundPath;
     _vibrate = alarm.vibrate;
 
     _smartAlarm = alarm.smartAlarmEnabled;
@@ -140,7 +130,6 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
         ..missionDifficulty = _difficulty
         ..wakeUpCheckEnabled = _wakeUpCheck
         ..repeatDays = (_repeatDays.toList()..sort())
-        ..soundPath = _selectedSound
         ..vibrate = _vibrate
         ..smartAlarmEnabled = _smartAlarm
         ..smartAlarmWindowMinutes = _smartWindow
@@ -337,12 +326,6 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
                         onTap: _pickDifficulty,
                       ),
                       RiseRow(
-                        icon: CupertinoIcons.music_note,
-                        title: 'Sound',
-                        value: _soundName(_selectedSound),
-                        onTap: _pickSound,
-                      ),
-                      RiseRow(
                         icon: CupertinoIcons.waveform,
                         title: 'Vibrate',
                         showChevron: false,
@@ -512,9 +495,6 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
 
   String _difficultyLabel(int d) => _difficultyNames[d.clamp(0, 5)];
 
-  String _soundName(String id) => _alarmSounds
-      .firstWhere((s) => s['id'] == id, orElse: () => _alarmSounds.first)['name']!;
-
   Future<void> _pickDifficulty() async {
     final picked = await showRiseChoiceSheet<int>(
       context: context,
@@ -528,18 +508,6 @@ class _AlarmEditScreenState extends State<AlarmEditScreen> {
     if (picked != null) setState(() => _difficulty = picked);
   }
 
-  Future<void> _pickSound() async {
-    final picked = await showRiseChoiceSheet<String>(
-      context: context,
-      title: 'Sound',
-      selected: _selectedSound,
-      choices: [
-        for (final sound in _alarmSounds)
-          RiseChoice(value: sound['id']!, label: sound['name']!),
-      ],
-    );
-    if (picked != null) setState(() => _selectedSound = picked);
-  }
 }
 
 class _DayChip extends StatelessWidget {

@@ -17,7 +17,6 @@ class Alarm {
   
   late int missionDifficulty; // 1-5
   late bool wakeUpCheckEnabled;
-  late String soundPath;
   late bool vibrate;
   late String label;
   
@@ -66,7 +65,6 @@ class Alarm {
       ..missionType = missionType
       ..missionDifficulty = missionDifficulty
       ..wakeUpCheckEnabled = true
-      ..soundPath = 'default'
       ..vibrate = true
       ..label = label
       ..missionData = null
@@ -98,7 +96,6 @@ class Alarm {
       ..missionType = missionType
       ..missionDifficulty = 1
       ..wakeUpCheckEnabled = false
-      ..soundPath = 'gentle'
       ..vibrate = true
       ..label = 'Nap Alarm'
       ..missionData = null

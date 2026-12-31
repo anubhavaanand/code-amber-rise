@@ -28,7 +28,6 @@ void main() {
       expect(alarm.isEnabled, true);
       expect(alarm.repeatDays, isEmpty);
       expect(alarm.wakeUpCheckEnabled, true);
-      expect(alarm.soundPath, 'default');
       expect(alarm.vibrate, true);
       expect(alarm.missionData, isNull);
       expect(alarm.lastTriggered, isNull);
@@ -64,7 +63,6 @@ void main() {
       expect(alarm.missionType, MissionType.typing);
       expect(alarm.missionDifficulty, 1);
       expect(alarm.wakeUpCheckEnabled, false);
-      expect(alarm.soundPath, 'gentle');
       expect(alarm.label, 'Nap Alarm');
       expect(alarm.snoozeDurationMinutes, 2);
       expect(alarm.maxSnoozeCount, 1);

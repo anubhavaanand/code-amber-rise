@@ -113,28 +113,23 @@ const AlarmSchema = CollectionSchema(
       name: r'snoozeDurationMinutes',
       type: IsarType.long,
     ),
-    r'soundPath': PropertySchema(
-      id: 19,
-      name: r'soundPath',
-      type: IsarType.string,
-    ),
     r'time': PropertySchema(
-      id: 20,
+      id: 19,
       name: r'time',
       type: IsarType.dateTime,
     ),
     r'timeString': PropertySchema(
-      id: 21,
+      id: 20,
       name: r'timeString',
       type: IsarType.string,
     ),
     r'vibrate': PropertySchema(
-      id: 22,
+      id: 21,
       name: r'vibrate',
       type: IsarType.bool,
     ),
     r'wakeUpCheckEnabled': PropertySchema(
-      id: 23,
+      id: 22,
       name: r'wakeUpCheckEnabled',
       type: IsarType.bool,
     )
@@ -196,7 +191,6 @@ int _alarmEstimateSize(
   bytesCount += 3 + object.missionType.name.length * 3;
   bytesCount += 3 + object.repeatDays.length * 8;
   bytesCount += 3 + object.repeatDaysString.length * 3;
-  bytesCount += 3 + object.soundPath.length * 3;
   bytesCount += 3 + object.timeString.length * 3;
   return bytesCount;
 }
@@ -226,11 +220,10 @@ void _alarmSerialize(
   writer.writeBool(offsets[16], object.smartAlarmEnabled);
   writer.writeLong(offsets[17], object.smartAlarmWindowMinutes);
   writer.writeLong(offsets[18], object.snoozeDurationMinutes);
-  writer.writeString(offsets[19], object.soundPath);
-  writer.writeDateTime(offsets[20], object.time);
-  writer.writeString(offsets[21], object.timeString);
-  writer.writeBool(offsets[22], object.vibrate);
-  writer.writeBool(offsets[23], object.wakeUpCheckEnabled);
+  writer.writeDateTime(offsets[19], object.time);
+  writer.writeString(offsets[20], object.timeString);
+  writer.writeBool(offsets[21], object.vibrate);
+  writer.writeBool(offsets[22], object.wakeUpCheckEnabled);
 }
 
 Alarm _alarmDeserialize(
@@ -261,10 +254,9 @@ Alarm _alarmDeserialize(
   object.smartAlarmEnabled = reader.readBool(offsets[16]);
   object.smartAlarmWindowMinutes = reader.readLong(offsets[17]);
   object.snoozeDurationMinutes = reader.readLong(offsets[18]);
-  object.soundPath = reader.readString(offsets[19]);
-  object.time = reader.readDateTime(offsets[20]);
-  object.vibrate = reader.readBool(offsets[22]);
-  object.wakeUpCheckEnabled = reader.readBool(offsets[23]);
+  object.time = reader.readDateTime(offsets[19]);
+  object.vibrate = reader.readBool(offsets[21]);
+  object.wakeUpCheckEnabled = reader.readBool(offsets[22]);
   return object;
 }
 
@@ -315,14 +307,12 @@ P _alarmDeserializeProp<P>(
     case 18:
       return (reader.readLong(offset)) as P;
     case 19:
-      return (reader.readString(offset)) as P;
-    case 20:
       return (reader.readDateTime(offset)) as P;
-    case 21:
+    case 20:
       return (reader.readString(offset)) as P;
-    case 22:
+    case 21:
       return (reader.readBool(offset)) as P;
-    case 23:
+    case 22:
       return (reader.readBool(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -1867,136 +1857,6 @@ extension AlarmQueryFilter on QueryBuilder<Alarm, Alarm, QFilterCondition> {
     });
   }
 
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> soundPathEqualTo(
-    String value, {
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'soundPath',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> soundPathGreaterThan(
-    String value, {
-    bool include = false,
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'soundPath',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> soundPathLessThan(
-    String value, {
-    bool include = false,
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'soundPath',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> soundPathBetween(
-    String lower,
-    String upper, {
-    bool includeLower = true,
-    bool includeUpper = true,
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'soundPath',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> soundPathStartsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.startsWith(
-        property: r'soundPath',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> soundPathEndsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.endsWith(
-        property: r'soundPath',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> soundPathContains(
-      String value,
-      {bool caseSensitive = true}) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.contains(
-        property: r'soundPath',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> soundPathMatches(
-      String pattern,
-      {bool caseSensitive = true}) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.matches(
-        property: r'soundPath',
-        wildcard: pattern,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> soundPathIsEmpty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'soundPath',
-        value: '',
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> soundPathIsNotEmpty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        property: r'soundPath',
-        value: '',
-      ));
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QAfterFilterCondition> timeEqualTo(
       DateTime value) {
     return QueryBuilder.apply(this, (query) {
@@ -2422,18 +2282,6 @@ extension AlarmQuerySortBy on QueryBuilder<Alarm, Alarm, QSortBy> {
     });
   }
 
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortBySoundPath() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'soundPath', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortBySoundPathDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'soundPath', Sort.desc);
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByTime() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'time', Sort.asc);
@@ -2713,18 +2561,6 @@ extension AlarmQuerySortThenBy on QueryBuilder<Alarm, Alarm, QSortThenBy> {
     });
   }
 
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenBySoundPath() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'soundPath', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenBySoundPathDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'soundPath', Sort.desc);
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByTime() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'time', Sort.asc);
@@ -2894,13 +2730,6 @@ extension AlarmQueryWhereDistinct on QueryBuilder<Alarm, Alarm, QDistinct> {
     });
   }
 
-  QueryBuilder<Alarm, Alarm, QDistinct> distinctBySoundPath(
-      {bool caseSensitive = true}) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'soundPath', caseSensitive: caseSensitive);
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QDistinct> distinctByTime() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'time');
@@ -3046,12 +2875,6 @@ extension AlarmQueryProperty on QueryBuilder<Alarm, Alarm, QQueryProperty> {
   QueryBuilder<Alarm, int, QQueryOperations> snoozeDurationMinutesProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'snoozeDurationMinutes');
-    });
-  }
-
-  QueryBuilder<Alarm, String, QQueryOperations> soundPathProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'soundPath');
     });
   }
 
