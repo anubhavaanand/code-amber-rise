@@ -9,13 +9,15 @@ part 'alarm_stats.g.dart';
 class AlarmStats {
   Id id = Isar.autoIncrement;
   
+  @Index()
   late DateTime date;
   late int alarmId;
   late DateTime scheduledTime;
   late DateTime? actualWakeTime;
   late int snoozeCount;
   late int missionAttempts;
-  late int missionSuccessTime; // seconds to complete mission
+  @Name('missionSuccessTime')
+  late int missionDurationSeconds; // seconds to complete mission
   late bool dismissed;
   late String missionType;
   late String? notes;
@@ -33,7 +35,7 @@ class AlarmStats {
       ..actualWakeTime = null
       ..snoozeCount = 0
       ..missionAttempts = 0
-      ..missionSuccessTime = 0
+      ..missionDurationSeconds = 0
       ..dismissed = false
       ..missionType = ''
       ..notes = null;
@@ -48,46 +50,6 @@ class AlarmStats {
     final minutes = actualWakeTime!.difference(scheduledTime).inMinutes;
     return minutes < 0 ? 0 : minutes;
   }
-}
-
-/// Weekly/Monthly aggregated stats
-@Collection()
-class AggregatedStats {
-  Id id = Isar.autoIncrement;
-  
-  late DateTime weekStartDate;
-  late int totalAlarms;
-  late int missedAlarms;
-  late int snoozedAlarms;
-  late double avgWakeDelay; // minutes
-  late double avgMissionTime; // seconds
-  late int bestStreak; // consecutive successful wakes
-  late int currentStreak;
-  late String missionTypeUsageJson; // JSON encoded map
-  
-  AggregatedStats();
-  
-  factory AggregatedStats.forWeek(DateTime weekStart) {
-    return AggregatedStats()
-      ..weekStartDate = weekStart
-      ..totalAlarms = 0
-      ..missedAlarms = 0
-      ..snoozedAlarms = 0
-      ..avgWakeDelay = 0
-      ..avgMissionTime = 0
-      ..bestStreak = 0
-      ..currentStreak = 0
-      ..missionTypeUsageJson = '{}';
-  }
-  
-  @ignore
-  double get successRate {
-    if (totalAlarms == 0) return 0;
-    return ((totalAlarms - missedAlarms) / totalAlarms) * 100;
-  }
-  
-  @ignore
-  String get successRateString => '${successRate.toStringAsFixed(1)}%';
 }
 
 /// Motivational quotes - FREE!

@@ -78,7 +78,21 @@ const SleepRecordSchema = CollectionSchema(
   deserialize: _sleepRecordDeserialize,
   deserializeProp: _sleepRecordDeserializeProp,
   idName: r'id',
-  indexes: {},
+  indexes: {
+    r'bedTime': IndexSchema(
+      id: -593855358998055524,
+      name: r'bedTime',
+      unique: false,
+      replace: false,
+      properties: [
+        IndexPropertySchema(
+          name: r'bedTime',
+          type: IndexType.value,
+          caseSensitive: false,
+        )
+      ],
+    )
+  },
   links: {},
   embeddedSchemas: {},
   getId: _sleepRecordGetId,
@@ -199,6 +213,14 @@ extension SleepRecordQueryWhereSort
       return query.addWhereClause(const IdWhereClause.any());
     });
   }
+
+  QueryBuilder<SleepRecord, SleepRecord, QAfterWhere> anyBedTime() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        const IndexWhereClause.any(indexName: r'bedTime'),
+      );
+    });
+  }
 }
 
 extension SleepRecordQueryWhere
@@ -264,6 +286,96 @@ extension SleepRecordQueryWhere
         lower: lowerId,
         includeLower: includeLower,
         upper: upperId,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<SleepRecord, SleepRecord, QAfterWhereClause> bedTimeEqualTo(
+      DateTime bedTime) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.equalTo(
+        indexName: r'bedTime',
+        value: [bedTime],
+      ));
+    });
+  }
+
+  QueryBuilder<SleepRecord, SleepRecord, QAfterWhereClause> bedTimeNotEqualTo(
+      DateTime bedTime) {
+    return QueryBuilder.apply(this, (query) {
+      if (query.whereSort == Sort.asc) {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'bedTime',
+              lower: [],
+              upper: [bedTime],
+              includeUpper: false,
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'bedTime',
+              lower: [bedTime],
+              includeLower: false,
+              upper: [],
+            ));
+      } else {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'bedTime',
+              lower: [bedTime],
+              includeLower: false,
+              upper: [],
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'bedTime',
+              lower: [],
+              upper: [bedTime],
+              includeUpper: false,
+            ));
+      }
+    });
+  }
+
+  QueryBuilder<SleepRecord, SleepRecord, QAfterWhereClause> bedTimeGreaterThan(
+    DateTime bedTime, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'bedTime',
+        lower: [bedTime],
+        includeLower: include,
+        upper: [],
+      ));
+    });
+  }
+
+  QueryBuilder<SleepRecord, SleepRecord, QAfterWhereClause> bedTimeLessThan(
+    DateTime bedTime, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'bedTime',
+        lower: [],
+        upper: [bedTime],
+        includeUpper: include,
+      ));
+    });
+  }
+
+  QueryBuilder<SleepRecord, SleepRecord, QAfterWhereClause> bedTimeBetween(
+    DateTime lowerBedTime,
+    DateTime upperBedTime, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'bedTime',
+        lower: [lowerBedTime],
+        includeLower: includeLower,
+        upper: [upperBedTime],
         includeUpper: includeUpper,
       ));
     });

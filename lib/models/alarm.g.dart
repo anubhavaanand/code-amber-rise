@@ -17,185 +17,125 @@ const AlarmSchema = CollectionSchema(
   name: r'Alarm',
   id: -6172094888861729789,
   properties: {
-    r'captchaRequired': PropertySchema(
-      id: 0,
-      name: r'captchaRequired',
-      type: IsarType.bool,
-    ),
-    r'challengeMissions': PropertySchema(
-      id: 1,
-      name: r'challengeMissions',
-      type: IsarType.stringList,
-    ),
-    r'challengeModeEnabled': PropertySchema(
-      id: 2,
-      name: r'challengeModeEnabled',
-      type: IsarType.bool,
-    ),
     r'createdAt': PropertySchema(
-      id: 3,
+      id: 0,
       name: r'createdAt',
       type: IsarType.dateTime,
     ),
     r'currentSnoozeCount': PropertySchema(
-      id: 4,
+      id: 1,
       name: r'currentSnoozeCount',
       type: IsarType.long,
     ),
-    r'fadeInMusic': PropertySchema(
-      id: 5,
-      name: r'fadeInMusic',
-      type: IsarType.bool,
-    ),
     r'gentleWakeDurationSeconds': PropertySchema(
-      id: 6,
+      id: 2,
       name: r'gentleWakeDurationSeconds',
       type: IsarType.long,
     ),
     r'gentleWakeEnabled': PropertySchema(
-      id: 7,
+      id: 3,
       name: r'gentleWakeEnabled',
       type: IsarType.bool,
     ),
     r'isEnabled': PropertySchema(
-      id: 8,
+      id: 4,
       name: r'isEnabled',
       type: IsarType.bool,
     ),
     r'isNapAlarm': PropertySchema(
-      id: 9,
+      id: 5,
       name: r'isNapAlarm',
       type: IsarType.bool,
     ),
     r'label': PropertySchema(
-      id: 10,
+      id: 6,
       name: r'label',
       type: IsarType.string,
     ),
     r'lastTriggered': PropertySchema(
-      id: 11,
+      id: 7,
       name: r'lastTriggered',
       type: IsarType.dateTime,
     ),
-    r'mathBeforeSnooze': PropertySchema(
-      id: 12,
-      name: r'mathBeforeSnooze',
-      type: IsarType.bool,
-    ),
     r'maxSnoozeCount': PropertySchema(
-      id: 13,
+      id: 8,
       name: r'maxSnoozeCount',
       type: IsarType.long,
     ),
     r'missionData': PropertySchema(
-      id: 14,
+      id: 9,
       name: r'missionData',
       type: IsarType.string,
     ),
     r'missionDifficulty': PropertySchema(
-      id: 15,
+      id: 10,
       name: r'missionDifficulty',
       type: IsarType.long,
     ),
     r'missionType': PropertySchema(
-      id: 16,
+      id: 11,
       name: r'missionType',
       type: IsarType.string,
       enumMap: _AlarmmissionTypeEnumValueMap,
     ),
     r'napDurationMinutes': PropertySchema(
-      id: 17,
+      id: 12,
       name: r'napDurationMinutes',
       type: IsarType.long,
     ),
-    r'noPhoneFlip': PropertySchema(
-      id: 18,
-      name: r'noPhoneFlip',
-      type: IsarType.bool,
-    ),
-    r'preAlarmEnabled': PropertySchema(
-      id: 19,
-      name: r'preAlarmEnabled',
-      type: IsarType.bool,
-    ),
-    r'preAlarmMinutes': PropertySchema(
-      id: 20,
-      name: r'preAlarmMinutes',
-      type: IsarType.long,
-    ),
     r'repeatDays': PropertySchema(
-      id: 21,
+      id: 13,
       name: r'repeatDays',
       type: IsarType.longList,
     ),
     r'repeatDaysString': PropertySchema(
-      id: 22,
+      id: 14,
       name: r'repeatDaysString',
       type: IsarType.string,
     ),
     r'showMotivationalQuote': PropertySchema(
-      id: 23,
+      id: 15,
       name: r'showMotivationalQuote',
       type: IsarType.bool,
     ),
-    r'skipCount': PropertySchema(
-      id: 24,
-      name: r'skipCount',
-      type: IsarType.long,
-    ),
     r'smartAlarmEnabled': PropertySchema(
-      id: 25,
+      id: 16,
       name: r'smartAlarmEnabled',
       type: IsarType.bool,
     ),
     r'smartAlarmWindowMinutes': PropertySchema(
-      id: 26,
+      id: 17,
       name: r'smartAlarmWindowMinutes',
       type: IsarType.long,
     ),
     r'snoozeDurationMinutes': PropertySchema(
-      id: 27,
+      id: 18,
       name: r'snoozeDurationMinutes',
       type: IsarType.long,
     ),
     r'soundPath': PropertySchema(
-      id: 28,
+      id: 19,
       name: r'soundPath',
       type: IsarType.string,
     ),
-    r'spotifyPlaylistUri': PropertySchema(
-      id: 29,
-      name: r'spotifyPlaylistUri',
-      type: IsarType.string,
-    ),
     r'time': PropertySchema(
-      id: 30,
+      id: 20,
       name: r'time',
       type: IsarType.dateTime,
     ),
     r'timeString': PropertySchema(
-      id: 31,
+      id: 21,
       name: r'timeString',
       type: IsarType.string,
     ),
     r'vibrate': PropertySchema(
-      id: 32,
+      id: 22,
       name: r'vibrate',
       type: IsarType.bool,
     ),
-    r'volume': PropertySchema(
-      id: 33,
-      name: r'volume',
-      type: IsarType.double,
-    ),
     r'wakeUpCheckEnabled': PropertySchema(
-      id: 34,
+      id: 23,
       name: r'wakeUpCheckEnabled',
-      type: IsarType.bool,
-    ),
-    r'weatherAnnouncementEnabled': PropertySchema(
-      id: 35,
-      name: r'weatherAnnouncementEnabled',
       type: IsarType.bool,
     )
   },
@@ -204,7 +144,34 @@ const AlarmSchema = CollectionSchema(
   deserialize: _alarmDeserialize,
   deserializeProp: _alarmDeserializeProp,
   idName: r'id',
-  indexes: {},
+  indexes: {
+    r'time': IndexSchema(
+      id: -2250472054110640942,
+      name: r'time',
+      unique: false,
+      replace: false,
+      properties: [
+        IndexPropertySchema(
+          name: r'time',
+          type: IndexType.value,
+          caseSensitive: false,
+        )
+      ],
+    ),
+    r'isEnabled': IndexSchema(
+      id: 1854025363566937220,
+      name: r'isEnabled',
+      unique: false,
+      replace: false,
+      properties: [
+        IndexPropertySchema(
+          name: r'isEnabled',
+          type: IndexType.value,
+          caseSensitive: false,
+        )
+      ],
+    )
+  },
   links: {},
   embeddedSchemas: {},
   getId: _alarmGetId,
@@ -219,13 +186,6 @@ int _alarmEstimateSize(
   Map<Type, List<int>> allOffsets,
 ) {
   var bytesCount = offsets.last;
-  bytesCount += 3 + object.challengeMissions.length * 3;
-  {
-    for (var i = 0; i < object.challengeMissions.length; i++) {
-      final value = object.challengeMissions[i];
-      bytesCount += value.length * 3;
-    }
-  }
   bytesCount += 3 + object.label.length * 3;
   {
     final value = object.missionData;
@@ -237,12 +197,6 @@ int _alarmEstimateSize(
   bytesCount += 3 + object.repeatDays.length * 8;
   bytesCount += 3 + object.repeatDaysString.length * 3;
   bytesCount += 3 + object.soundPath.length * 3;
-  {
-    final value = object.spotifyPlaylistUri;
-    if (value != null) {
-      bytesCount += 3 + value.length * 3;
-    }
-  }
   bytesCount += 3 + object.timeString.length * 3;
   return bytesCount;
 }
@@ -253,42 +207,30 @@ void _alarmSerialize(
   List<int> offsets,
   Map<Type, List<int>> allOffsets,
 ) {
-  writer.writeBool(offsets[0], object.captchaRequired);
-  writer.writeStringList(offsets[1], object.challengeMissions);
-  writer.writeBool(offsets[2], object.challengeModeEnabled);
-  writer.writeDateTime(offsets[3], object.createdAt);
-  writer.writeLong(offsets[4], object.currentSnoozeCount);
-  writer.writeBool(offsets[5], object.fadeInMusic);
-  writer.writeLong(offsets[6], object.gentleWakeDurationSeconds);
-  writer.writeBool(offsets[7], object.gentleWakeEnabled);
-  writer.writeBool(offsets[8], object.isEnabled);
-  writer.writeBool(offsets[9], object.isNapAlarm);
-  writer.writeString(offsets[10], object.label);
-  writer.writeDateTime(offsets[11], object.lastTriggered);
-  writer.writeBool(offsets[12], object.mathBeforeSnooze);
-  writer.writeLong(offsets[13], object.maxSnoozeCount);
-  writer.writeString(offsets[14], object.missionData);
-  writer.writeLong(offsets[15], object.missionDifficulty);
-  writer.writeString(offsets[16], object.missionType.name);
-  writer.writeLong(offsets[17], object.napDurationMinutes);
-  writer.writeBool(offsets[18], object.noPhoneFlip);
-  writer.writeBool(offsets[19], object.preAlarmEnabled);
-  writer.writeLong(offsets[20], object.preAlarmMinutes);
-  writer.writeLongList(offsets[21], object.repeatDays);
-  writer.writeString(offsets[22], object.repeatDaysString);
-  writer.writeBool(offsets[23], object.showMotivationalQuote);
-  writer.writeLong(offsets[24], object.skipCount);
-  writer.writeBool(offsets[25], object.smartAlarmEnabled);
-  writer.writeLong(offsets[26], object.smartAlarmWindowMinutes);
-  writer.writeLong(offsets[27], object.snoozeDurationMinutes);
-  writer.writeString(offsets[28], object.soundPath);
-  writer.writeString(offsets[29], object.spotifyPlaylistUri);
-  writer.writeDateTime(offsets[30], object.time);
-  writer.writeString(offsets[31], object.timeString);
-  writer.writeBool(offsets[32], object.vibrate);
-  writer.writeDouble(offsets[33], object.volume);
-  writer.writeBool(offsets[34], object.wakeUpCheckEnabled);
-  writer.writeBool(offsets[35], object.weatherAnnouncementEnabled);
+  writer.writeDateTime(offsets[0], object.createdAt);
+  writer.writeLong(offsets[1], object.currentSnoozeCount);
+  writer.writeLong(offsets[2], object.gentleWakeDurationSeconds);
+  writer.writeBool(offsets[3], object.gentleWakeEnabled);
+  writer.writeBool(offsets[4], object.isEnabled);
+  writer.writeBool(offsets[5], object.isNapAlarm);
+  writer.writeString(offsets[6], object.label);
+  writer.writeDateTime(offsets[7], object.lastTriggered);
+  writer.writeLong(offsets[8], object.maxSnoozeCount);
+  writer.writeString(offsets[9], object.missionData);
+  writer.writeLong(offsets[10], object.missionDifficulty);
+  writer.writeString(offsets[11], object.missionType.name);
+  writer.writeLong(offsets[12], object.napDurationMinutes);
+  writer.writeLongList(offsets[13], object.repeatDays);
+  writer.writeString(offsets[14], object.repeatDaysString);
+  writer.writeBool(offsets[15], object.showMotivationalQuote);
+  writer.writeBool(offsets[16], object.smartAlarmEnabled);
+  writer.writeLong(offsets[17], object.smartAlarmWindowMinutes);
+  writer.writeLong(offsets[18], object.snoozeDurationMinutes);
+  writer.writeString(offsets[19], object.soundPath);
+  writer.writeDateTime(offsets[20], object.time);
+  writer.writeString(offsets[21], object.timeString);
+  writer.writeBool(offsets[22], object.vibrate);
+  writer.writeBool(offsets[23], object.wakeUpCheckEnabled);
 }
 
 Alarm _alarmDeserialize(
@@ -298,43 +240,31 @@ Alarm _alarmDeserialize(
   Map<Type, List<int>> allOffsets,
 ) {
   final object = Alarm();
-  object.captchaRequired = reader.readBool(offsets[0]);
-  object.challengeMissions = reader.readStringList(offsets[1]) ?? [];
-  object.challengeModeEnabled = reader.readBool(offsets[2]);
-  object.createdAt = reader.readDateTime(offsets[3]);
-  object.currentSnoozeCount = reader.readLong(offsets[4]);
-  object.fadeInMusic = reader.readBool(offsets[5]);
-  object.gentleWakeDurationSeconds = reader.readLong(offsets[6]);
-  object.gentleWakeEnabled = reader.readBool(offsets[7]);
+  object.createdAt = reader.readDateTime(offsets[0]);
+  object.currentSnoozeCount = reader.readLong(offsets[1]);
+  object.gentleWakeDurationSeconds = reader.readLong(offsets[2]);
+  object.gentleWakeEnabled = reader.readBool(offsets[3]);
   object.id = id;
-  object.isEnabled = reader.readBool(offsets[8]);
-  object.isNapAlarm = reader.readBool(offsets[9]);
-  object.label = reader.readString(offsets[10]);
-  object.lastTriggered = reader.readDateTimeOrNull(offsets[11]);
-  object.mathBeforeSnooze = reader.readBool(offsets[12]);
-  object.maxSnoozeCount = reader.readLong(offsets[13]);
-  object.missionData = reader.readStringOrNull(offsets[14]);
-  object.missionDifficulty = reader.readLong(offsets[15]);
+  object.isEnabled = reader.readBool(offsets[4]);
+  object.isNapAlarm = reader.readBool(offsets[5]);
+  object.label = reader.readString(offsets[6]);
+  object.lastTriggered = reader.readDateTimeOrNull(offsets[7]);
+  object.maxSnoozeCount = reader.readLong(offsets[8]);
+  object.missionData = reader.readStringOrNull(offsets[9]);
+  object.missionDifficulty = reader.readLong(offsets[10]);
   object.missionType =
-      _AlarmmissionTypeValueEnumMap[reader.readStringOrNull(offsets[16])] ??
+      _AlarmmissionTypeValueEnumMap[reader.readStringOrNull(offsets[11])] ??
           MissionType.math;
-  object.napDurationMinutes = reader.readLong(offsets[17]);
-  object.noPhoneFlip = reader.readBool(offsets[18]);
-  object.preAlarmEnabled = reader.readBool(offsets[19]);
-  object.preAlarmMinutes = reader.readLong(offsets[20]);
-  object.repeatDays = reader.readLongList(offsets[21]) ?? [];
-  object.showMotivationalQuote = reader.readBool(offsets[23]);
-  object.skipCount = reader.readLong(offsets[24]);
-  object.smartAlarmEnabled = reader.readBool(offsets[25]);
-  object.smartAlarmWindowMinutes = reader.readLong(offsets[26]);
-  object.snoozeDurationMinutes = reader.readLong(offsets[27]);
-  object.soundPath = reader.readString(offsets[28]);
-  object.spotifyPlaylistUri = reader.readStringOrNull(offsets[29]);
-  object.time = reader.readDateTime(offsets[30]);
-  object.vibrate = reader.readBool(offsets[32]);
-  object.volume = reader.readDouble(offsets[33]);
-  object.wakeUpCheckEnabled = reader.readBool(offsets[34]);
-  object.weatherAnnouncementEnabled = reader.readBool(offsets[35]);
+  object.napDurationMinutes = reader.readLong(offsets[12]);
+  object.repeatDays = reader.readLongList(offsets[13]) ?? [];
+  object.showMotivationalQuote = reader.readBool(offsets[15]);
+  object.smartAlarmEnabled = reader.readBool(offsets[16]);
+  object.smartAlarmWindowMinutes = reader.readLong(offsets[17]);
+  object.snoozeDurationMinutes = reader.readLong(offsets[18]);
+  object.soundPath = reader.readString(offsets[19]);
+  object.time = reader.readDateTime(offsets[20]);
+  object.vibrate = reader.readBool(offsets[22]);
+  object.wakeUpCheckEnabled = reader.readBool(offsets[23]);
   return object;
 }
 
@@ -346,77 +276,53 @@ P _alarmDeserializeProp<P>(
 ) {
   switch (propertyId) {
     case 0:
-      return (reader.readBool(offset)) as P;
-    case 1:
-      return (reader.readStringList(offset) ?? []) as P;
-    case 2:
-      return (reader.readBool(offset)) as P;
-    case 3:
       return (reader.readDateTime(offset)) as P;
-    case 4:
+    case 1:
       return (reader.readLong(offset)) as P;
+    case 2:
+      return (reader.readLong(offset)) as P;
+    case 3:
+      return (reader.readBool(offset)) as P;
+    case 4:
+      return (reader.readBool(offset)) as P;
     case 5:
       return (reader.readBool(offset)) as P;
     case 6:
-      return (reader.readLong(offset)) as P;
-    case 7:
-      return (reader.readBool(offset)) as P;
-    case 8:
-      return (reader.readBool(offset)) as P;
-    case 9:
-      return (reader.readBool(offset)) as P;
-    case 10:
       return (reader.readString(offset)) as P;
-    case 11:
+    case 7:
       return (reader.readDateTimeOrNull(offset)) as P;
-    case 12:
-      return (reader.readBool(offset)) as P;
-    case 13:
+    case 8:
       return (reader.readLong(offset)) as P;
-    case 14:
+    case 9:
       return (reader.readStringOrNull(offset)) as P;
-    case 15:
+    case 10:
       return (reader.readLong(offset)) as P;
-    case 16:
+    case 11:
       return (_AlarmmissionTypeValueEnumMap[reader.readStringOrNull(offset)] ??
           MissionType.math) as P;
+    case 12:
+      return (reader.readLong(offset)) as P;
+    case 13:
+      return (reader.readLongList(offset) ?? []) as P;
+    case 14:
+      return (reader.readString(offset)) as P;
+    case 15:
+      return (reader.readBool(offset)) as P;
+    case 16:
+      return (reader.readBool(offset)) as P;
     case 17:
       return (reader.readLong(offset)) as P;
     case 18:
-      return (reader.readBool(offset)) as P;
+      return (reader.readLong(offset)) as P;
     case 19:
-      return (reader.readBool(offset)) as P;
+      return (reader.readString(offset)) as P;
     case 20:
-      return (reader.readLong(offset)) as P;
-    case 21:
-      return (reader.readLongList(offset) ?? []) as P;
-    case 22:
-      return (reader.readString(offset)) as P;
-    case 23:
-      return (reader.readBool(offset)) as P;
-    case 24:
-      return (reader.readLong(offset)) as P;
-    case 25:
-      return (reader.readBool(offset)) as P;
-    case 26:
-      return (reader.readLong(offset)) as P;
-    case 27:
-      return (reader.readLong(offset)) as P;
-    case 28:
-      return (reader.readString(offset)) as P;
-    case 29:
-      return (reader.readStringOrNull(offset)) as P;
-    case 30:
       return (reader.readDateTime(offset)) as P;
-    case 31:
+    case 21:
       return (reader.readString(offset)) as P;
-    case 32:
+    case 22:
       return (reader.readBool(offset)) as P;
-    case 33:
-      return (reader.readDouble(offset)) as P;
-    case 34:
-      return (reader.readBool(offset)) as P;
-    case 35:
+    case 23:
       return (reader.readBool(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -460,6 +366,22 @@ extension AlarmQueryWhereSort on QueryBuilder<Alarm, Alarm, QWhere> {
   QueryBuilder<Alarm, Alarm, QAfterWhere> anyId() {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(const IdWhereClause.any());
+    });
+  }
+
+  QueryBuilder<Alarm, Alarm, QAfterWhere> anyTime() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        const IndexWhereClause.any(indexName: r'time'),
+      );
+    });
+  }
+
+  QueryBuilder<Alarm, Alarm, QAfterWhere> anyIsEnabled() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        const IndexWhereClause.any(indexName: r'isEnabled'),
+      );
     });
   }
 }
@@ -529,255 +451,142 @@ extension AlarmQueryWhere on QueryBuilder<Alarm, Alarm, QWhereClause> {
       ));
     });
   }
+
+  QueryBuilder<Alarm, Alarm, QAfterWhereClause> timeEqualTo(DateTime time) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.equalTo(
+        indexName: r'time',
+        value: [time],
+      ));
+    });
+  }
+
+  QueryBuilder<Alarm, Alarm, QAfterWhereClause> timeNotEqualTo(DateTime time) {
+    return QueryBuilder.apply(this, (query) {
+      if (query.whereSort == Sort.asc) {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'time',
+              lower: [],
+              upper: [time],
+              includeUpper: false,
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'time',
+              lower: [time],
+              includeLower: false,
+              upper: [],
+            ));
+      } else {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'time',
+              lower: [time],
+              includeLower: false,
+              upper: [],
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'time',
+              lower: [],
+              upper: [time],
+              includeUpper: false,
+            ));
+      }
+    });
+  }
+
+  QueryBuilder<Alarm, Alarm, QAfterWhereClause> timeGreaterThan(
+    DateTime time, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'time',
+        lower: [time],
+        includeLower: include,
+        upper: [],
+      ));
+    });
+  }
+
+  QueryBuilder<Alarm, Alarm, QAfterWhereClause> timeLessThan(
+    DateTime time, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'time',
+        lower: [],
+        upper: [time],
+        includeUpper: include,
+      ));
+    });
+  }
+
+  QueryBuilder<Alarm, Alarm, QAfterWhereClause> timeBetween(
+    DateTime lowerTime,
+    DateTime upperTime, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'time',
+        lower: [lowerTime],
+        includeLower: includeLower,
+        upper: [upperTime],
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<Alarm, Alarm, QAfterWhereClause> isEnabledEqualTo(
+      bool isEnabled) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.equalTo(
+        indexName: r'isEnabled',
+        value: [isEnabled],
+      ));
+    });
+  }
+
+  QueryBuilder<Alarm, Alarm, QAfterWhereClause> isEnabledNotEqualTo(
+      bool isEnabled) {
+    return QueryBuilder.apply(this, (query) {
+      if (query.whereSort == Sort.asc) {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'isEnabled',
+              lower: [],
+              upper: [isEnabled],
+              includeUpper: false,
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'isEnabled',
+              lower: [isEnabled],
+              includeLower: false,
+              upper: [],
+            ));
+      } else {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'isEnabled',
+              lower: [isEnabled],
+              includeLower: false,
+              upper: [],
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'isEnabled',
+              lower: [],
+              upper: [isEnabled],
+              includeUpper: false,
+            ));
+      }
+    });
+  }
 }
 
 extension AlarmQueryFilter on QueryBuilder<Alarm, Alarm, QFilterCondition> {
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> captchaRequiredEqualTo(
-      bool value) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'captchaRequired',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      challengeMissionsElementEqualTo(
-    String value, {
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'challengeMissions',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      challengeMissionsElementGreaterThan(
-    String value, {
-    bool include = false,
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'challengeMissions',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      challengeMissionsElementLessThan(
-    String value, {
-    bool include = false,
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'challengeMissions',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      challengeMissionsElementBetween(
-    String lower,
-    String upper, {
-    bool includeLower = true,
-    bool includeUpper = true,
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'challengeMissions',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      challengeMissionsElementStartsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.startsWith(
-        property: r'challengeMissions',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      challengeMissionsElementEndsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.endsWith(
-        property: r'challengeMissions',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      challengeMissionsElementContains(String value,
-          {bool caseSensitive = true}) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.contains(
-        property: r'challengeMissions',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      challengeMissionsElementMatches(String pattern,
-          {bool caseSensitive = true}) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.matches(
-        property: r'challengeMissions',
-        wildcard: pattern,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      challengeMissionsElementIsEmpty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'challengeMissions',
-        value: '',
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      challengeMissionsElementIsNotEmpty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        property: r'challengeMissions',
-        value: '',
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      challengeMissionsLengthEqualTo(int length) {
-    return QueryBuilder.apply(this, (query) {
-      return query.listLength(
-        r'challengeMissions',
-        length,
-        true,
-        length,
-        true,
-      );
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> challengeMissionsIsEmpty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.listLength(
-        r'challengeMissions',
-        0,
-        true,
-        0,
-        true,
-      );
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      challengeMissionsIsNotEmpty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.listLength(
-        r'challengeMissions',
-        0,
-        false,
-        999999,
-        true,
-      );
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      challengeMissionsLengthLessThan(
-    int length, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.listLength(
-        r'challengeMissions',
-        0,
-        true,
-        length,
-        include,
-      );
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      challengeMissionsLengthGreaterThan(
-    int length, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.listLength(
-        r'challengeMissions',
-        length,
-        include,
-        999999,
-        true,
-      );
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      challengeMissionsLengthBetween(
-    int lower,
-    int upper, {
-    bool includeLower = true,
-    bool includeUpper = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.listLength(
-        r'challengeMissions',
-        lower,
-        includeLower,
-        upper,
-        includeUpper,
-      );
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> challengeModeEnabledEqualTo(
-      bool value) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'challengeModeEnabled',
-        value: value,
-      ));
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QAfterFilterCondition> createdAtEqualTo(
       DateTime value) {
     return QueryBuilder.apply(this, (query) {
@@ -881,16 +690,6 @@ extension AlarmQueryFilter on QueryBuilder<Alarm, Alarm, QFilterCondition> {
         includeLower: includeLower,
         upper: upper,
         includeUpper: includeUpper,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> fadeInMusicEqualTo(
-      bool value) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'fadeInMusic',
-        value: value,
       ));
     });
   }
@@ -1226,16 +1025,6 @@ extension AlarmQueryFilter on QueryBuilder<Alarm, Alarm, QFilterCondition> {
         includeLower: includeLower,
         upper: upper,
         includeUpper: includeUpper,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> mathBeforeSnoozeEqualTo(
-      bool value) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'mathBeforeSnooze',
-        value: value,
       ));
     });
   }
@@ -1677,79 +1466,6 @@ extension AlarmQueryFilter on QueryBuilder<Alarm, Alarm, QFilterCondition> {
     });
   }
 
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> noPhoneFlipEqualTo(
-      bool value) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'noPhoneFlip',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> preAlarmEnabledEqualTo(
-      bool value) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'preAlarmEnabled',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> preAlarmMinutesEqualTo(
-      int value) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'preAlarmMinutes',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> preAlarmMinutesGreaterThan(
-    int value, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'preAlarmMinutes',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> preAlarmMinutesLessThan(
-    int value, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'preAlarmMinutes',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> preAlarmMinutesBetween(
-    int lower,
-    int upper, {
-    bool includeLower = true,
-    bool includeUpper = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'preAlarmMinutes',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QAfterFilterCondition> repeatDaysElementEqualTo(
       int value) {
     return QueryBuilder.apply(this, (query) {
@@ -2029,59 +1745,6 @@ extension AlarmQueryFilter on QueryBuilder<Alarm, Alarm, QFilterCondition> {
     });
   }
 
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> skipCountEqualTo(
-      int value) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'skipCount',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> skipCountGreaterThan(
-    int value, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'skipCount',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> skipCountLessThan(
-    int value, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'skipCount',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> skipCountBetween(
-    int lower,
-    int upper, {
-    bool includeLower = true,
-    bool includeUpper = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'skipCount',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QAfterFilterCondition> smartAlarmEnabledEqualTo(
       bool value) {
     return QueryBuilder.apply(this, (query) {
@@ -2334,157 +1997,6 @@ extension AlarmQueryFilter on QueryBuilder<Alarm, Alarm, QFilterCondition> {
     });
   }
 
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> spotifyPlaylistUriIsNull() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNull(
-        property: r'spotifyPlaylistUri',
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      spotifyPlaylistUriIsNotNull() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNotNull(
-        property: r'spotifyPlaylistUri',
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> spotifyPlaylistUriEqualTo(
-    String? value, {
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'spotifyPlaylistUri',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      spotifyPlaylistUriGreaterThan(
-    String? value, {
-    bool include = false,
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'spotifyPlaylistUri',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> spotifyPlaylistUriLessThan(
-    String? value, {
-    bool include = false,
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'spotifyPlaylistUri',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> spotifyPlaylistUriBetween(
-    String? lower,
-    String? upper, {
-    bool includeLower = true,
-    bool includeUpper = true,
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'spotifyPlaylistUri',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      spotifyPlaylistUriStartsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.startsWith(
-        property: r'spotifyPlaylistUri',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> spotifyPlaylistUriEndsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.endsWith(
-        property: r'spotifyPlaylistUri',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> spotifyPlaylistUriContains(
-      String value,
-      {bool caseSensitive = true}) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.contains(
-        property: r'spotifyPlaylistUri',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> spotifyPlaylistUriMatches(
-      String pattern,
-      {bool caseSensitive = true}) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.matches(
-        property: r'spotifyPlaylistUri',
-        wildcard: pattern,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      spotifyPlaylistUriIsEmpty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'spotifyPlaylistUri',
-        value: '',
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      spotifyPlaylistUriIsNotEmpty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        property: r'spotifyPlaylistUri',
-        value: '',
-      ));
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QAfterFilterCondition> timeEqualTo(
       DateTime value) {
     return QueryBuilder.apply(this, (query) {
@@ -2677,83 +2189,11 @@ extension AlarmQueryFilter on QueryBuilder<Alarm, Alarm, QFilterCondition> {
     });
   }
 
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> volumeEqualTo(
-    double value, {
-    double epsilon = Query.epsilon,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'volume',
-        value: value,
-        epsilon: epsilon,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> volumeGreaterThan(
-    double value, {
-    bool include = false,
-    double epsilon = Query.epsilon,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'volume',
-        value: value,
-        epsilon: epsilon,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> volumeLessThan(
-    double value, {
-    bool include = false,
-    double epsilon = Query.epsilon,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'volume',
-        value: value,
-        epsilon: epsilon,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition> volumeBetween(
-    double lower,
-    double upper, {
-    bool includeLower = true,
-    bool includeUpper = true,
-    double epsilon = Query.epsilon,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'volume',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-        epsilon: epsilon,
-      ));
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QAfterFilterCondition> wakeUpCheckEnabledEqualTo(
       bool value) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
         property: r'wakeUpCheckEnabled',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterFilterCondition>
-      weatherAnnouncementEnabledEqualTo(bool value) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'weatherAnnouncementEnabled',
         value: value,
       ));
     });
@@ -2765,30 +2205,6 @@ extension AlarmQueryObject on QueryBuilder<Alarm, Alarm, QFilterCondition> {}
 extension AlarmQueryLinks on QueryBuilder<Alarm, Alarm, QFilterCondition> {}
 
 extension AlarmQuerySortBy on QueryBuilder<Alarm, Alarm, QSortBy> {
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByCaptchaRequired() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'captchaRequired', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByCaptchaRequiredDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'captchaRequired', Sort.desc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByChallengeModeEnabled() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'challengeModeEnabled', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByChallengeModeEnabledDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'challengeModeEnabled', Sort.desc);
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByCreatedAt() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'createdAt', Sort.asc);
@@ -2810,18 +2226,6 @@ extension AlarmQuerySortBy on QueryBuilder<Alarm, Alarm, QSortBy> {
   QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByCurrentSnoozeCountDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'currentSnoozeCount', Sort.desc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByFadeInMusic() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'fadeInMusic', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByFadeInMusicDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'fadeInMusic', Sort.desc);
     });
   }
 
@@ -2898,18 +2302,6 @@ extension AlarmQuerySortBy on QueryBuilder<Alarm, Alarm, QSortBy> {
     });
   }
 
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByMathBeforeSnooze() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'mathBeforeSnooze', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByMathBeforeSnoozeDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'mathBeforeSnooze', Sort.desc);
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByMaxSnoozeCount() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'maxSnoozeCount', Sort.asc);
@@ -2970,42 +2362,6 @@ extension AlarmQuerySortBy on QueryBuilder<Alarm, Alarm, QSortBy> {
     });
   }
 
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByNoPhoneFlip() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'noPhoneFlip', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByNoPhoneFlipDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'noPhoneFlip', Sort.desc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByPreAlarmEnabled() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'preAlarmEnabled', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByPreAlarmEnabledDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'preAlarmEnabled', Sort.desc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByPreAlarmMinutes() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'preAlarmMinutes', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByPreAlarmMinutesDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'preAlarmMinutes', Sort.desc);
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByRepeatDaysString() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'repeatDaysString', Sort.asc);
@@ -3027,18 +2383,6 @@ extension AlarmQuerySortBy on QueryBuilder<Alarm, Alarm, QSortBy> {
   QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByShowMotivationalQuoteDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'showMotivationalQuote', Sort.desc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortBySkipCount() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'skipCount', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortBySkipCountDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'skipCount', Sort.desc);
     });
   }
 
@@ -3090,18 +2434,6 @@ extension AlarmQuerySortBy on QueryBuilder<Alarm, Alarm, QSortBy> {
     });
   }
 
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortBySpotifyPlaylistUri() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'spotifyPlaylistUri', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortBySpotifyPlaylistUriDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'spotifyPlaylistUri', Sort.desc);
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByTime() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'time', Sort.asc);
@@ -3138,18 +2470,6 @@ extension AlarmQuerySortBy on QueryBuilder<Alarm, Alarm, QSortBy> {
     });
   }
 
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByVolume() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'volume', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByVolumeDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'volume', Sort.desc);
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByWakeUpCheckEnabled() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'wakeUpCheckEnabled', Sort.asc);
@@ -3161,46 +2481,9 @@ extension AlarmQuerySortBy on QueryBuilder<Alarm, Alarm, QSortBy> {
       return query.addSortBy(r'wakeUpCheckEnabled', Sort.desc);
     });
   }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> sortByWeatherAnnouncementEnabled() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'weatherAnnouncementEnabled', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy>
-      sortByWeatherAnnouncementEnabledDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'weatherAnnouncementEnabled', Sort.desc);
-    });
-  }
 }
 
 extension AlarmQuerySortThenBy on QueryBuilder<Alarm, Alarm, QSortThenBy> {
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByCaptchaRequired() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'captchaRequired', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByCaptchaRequiredDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'captchaRequired', Sort.desc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByChallengeModeEnabled() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'challengeModeEnabled', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByChallengeModeEnabledDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'challengeModeEnabled', Sort.desc);
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByCreatedAt() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'createdAt', Sort.asc);
@@ -3222,18 +2505,6 @@ extension AlarmQuerySortThenBy on QueryBuilder<Alarm, Alarm, QSortThenBy> {
   QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByCurrentSnoozeCountDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'currentSnoozeCount', Sort.desc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByFadeInMusic() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'fadeInMusic', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByFadeInMusicDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'fadeInMusic', Sort.desc);
     });
   }
 
@@ -3322,18 +2593,6 @@ extension AlarmQuerySortThenBy on QueryBuilder<Alarm, Alarm, QSortThenBy> {
     });
   }
 
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByMathBeforeSnooze() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'mathBeforeSnooze', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByMathBeforeSnoozeDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'mathBeforeSnooze', Sort.desc);
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByMaxSnoozeCount() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'maxSnoozeCount', Sort.asc);
@@ -3394,42 +2653,6 @@ extension AlarmQuerySortThenBy on QueryBuilder<Alarm, Alarm, QSortThenBy> {
     });
   }
 
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByNoPhoneFlip() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'noPhoneFlip', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByNoPhoneFlipDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'noPhoneFlip', Sort.desc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByPreAlarmEnabled() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'preAlarmEnabled', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByPreAlarmEnabledDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'preAlarmEnabled', Sort.desc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByPreAlarmMinutes() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'preAlarmMinutes', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByPreAlarmMinutesDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'preAlarmMinutes', Sort.desc);
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByRepeatDaysString() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'repeatDaysString', Sort.asc);
@@ -3451,18 +2674,6 @@ extension AlarmQuerySortThenBy on QueryBuilder<Alarm, Alarm, QSortThenBy> {
   QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByShowMotivationalQuoteDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'showMotivationalQuote', Sort.desc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenBySkipCount() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'skipCount', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenBySkipCountDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'skipCount', Sort.desc);
     });
   }
 
@@ -3514,18 +2725,6 @@ extension AlarmQuerySortThenBy on QueryBuilder<Alarm, Alarm, QSortThenBy> {
     });
   }
 
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenBySpotifyPlaylistUri() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'spotifyPlaylistUri', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenBySpotifyPlaylistUriDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'spotifyPlaylistUri', Sort.desc);
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByTime() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'time', Sort.asc);
@@ -3562,18 +2761,6 @@ extension AlarmQuerySortThenBy on QueryBuilder<Alarm, Alarm, QSortThenBy> {
     });
   }
 
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByVolume() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'volume', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByVolumeDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'volume', Sort.desc);
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByWakeUpCheckEnabled() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'wakeUpCheckEnabled', Sort.asc);
@@ -3585,40 +2772,9 @@ extension AlarmQuerySortThenBy on QueryBuilder<Alarm, Alarm, QSortThenBy> {
       return query.addSortBy(r'wakeUpCheckEnabled', Sort.desc);
     });
   }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy> thenByWeatherAnnouncementEnabled() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'weatherAnnouncementEnabled', Sort.asc);
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QAfterSortBy>
-      thenByWeatherAnnouncementEnabledDesc() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'weatherAnnouncementEnabled', Sort.desc);
-    });
-  }
 }
 
 extension AlarmQueryWhereDistinct on QueryBuilder<Alarm, Alarm, QDistinct> {
-  QueryBuilder<Alarm, Alarm, QDistinct> distinctByCaptchaRequired() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'captchaRequired');
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QDistinct> distinctByChallengeMissions() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'challengeMissions');
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QDistinct> distinctByChallengeModeEnabled() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'challengeModeEnabled');
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QDistinct> distinctByCreatedAt() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'createdAt');
@@ -3628,12 +2784,6 @@ extension AlarmQueryWhereDistinct on QueryBuilder<Alarm, Alarm, QDistinct> {
   QueryBuilder<Alarm, Alarm, QDistinct> distinctByCurrentSnoozeCount() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'currentSnoozeCount');
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QDistinct> distinctByFadeInMusic() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'fadeInMusic');
     });
   }
 
@@ -3674,12 +2824,6 @@ extension AlarmQueryWhereDistinct on QueryBuilder<Alarm, Alarm, QDistinct> {
     });
   }
 
-  QueryBuilder<Alarm, Alarm, QDistinct> distinctByMathBeforeSnooze() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'mathBeforeSnooze');
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QDistinct> distinctByMaxSnoozeCount() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'maxSnoozeCount');
@@ -3712,24 +2856,6 @@ extension AlarmQueryWhereDistinct on QueryBuilder<Alarm, Alarm, QDistinct> {
     });
   }
 
-  QueryBuilder<Alarm, Alarm, QDistinct> distinctByNoPhoneFlip() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'noPhoneFlip');
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QDistinct> distinctByPreAlarmEnabled() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'preAlarmEnabled');
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QDistinct> distinctByPreAlarmMinutes() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'preAlarmMinutes');
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QDistinct> distinctByRepeatDays() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'repeatDays');
@@ -3747,12 +2873,6 @@ extension AlarmQueryWhereDistinct on QueryBuilder<Alarm, Alarm, QDistinct> {
   QueryBuilder<Alarm, Alarm, QDistinct> distinctByShowMotivationalQuote() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'showMotivationalQuote');
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QDistinct> distinctBySkipCount() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'skipCount');
     });
   }
 
@@ -3781,14 +2901,6 @@ extension AlarmQueryWhereDistinct on QueryBuilder<Alarm, Alarm, QDistinct> {
     });
   }
 
-  QueryBuilder<Alarm, Alarm, QDistinct> distinctBySpotifyPlaylistUri(
-      {bool caseSensitive = true}) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'spotifyPlaylistUri',
-          caseSensitive: caseSensitive);
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QDistinct> distinctByTime() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'time');
@@ -3808,21 +2920,9 @@ extension AlarmQueryWhereDistinct on QueryBuilder<Alarm, Alarm, QDistinct> {
     });
   }
 
-  QueryBuilder<Alarm, Alarm, QDistinct> distinctByVolume() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'volume');
-    });
-  }
-
   QueryBuilder<Alarm, Alarm, QDistinct> distinctByWakeUpCheckEnabled() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'wakeUpCheckEnabled');
-    });
-  }
-
-  QueryBuilder<Alarm, Alarm, QDistinct> distinctByWeatherAnnouncementEnabled() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'weatherAnnouncementEnabled');
     });
   }
 }
@@ -3831,25 +2931,6 @@ extension AlarmQueryProperty on QueryBuilder<Alarm, Alarm, QQueryProperty> {
   QueryBuilder<Alarm, int, QQueryOperations> idProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'id');
-    });
-  }
-
-  QueryBuilder<Alarm, bool, QQueryOperations> captchaRequiredProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'captchaRequired');
-    });
-  }
-
-  QueryBuilder<Alarm, List<String>, QQueryOperations>
-      challengeMissionsProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'challengeMissions');
-    });
-  }
-
-  QueryBuilder<Alarm, bool, QQueryOperations> challengeModeEnabledProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'challengeModeEnabled');
     });
   }
 
@@ -3862,12 +2943,6 @@ extension AlarmQueryProperty on QueryBuilder<Alarm, Alarm, QQueryProperty> {
   QueryBuilder<Alarm, int, QQueryOperations> currentSnoozeCountProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'currentSnoozeCount');
-    });
-  }
-
-  QueryBuilder<Alarm, bool, QQueryOperations> fadeInMusicProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'fadeInMusic');
     });
   }
 
@@ -3908,12 +2983,6 @@ extension AlarmQueryProperty on QueryBuilder<Alarm, Alarm, QQueryProperty> {
     });
   }
 
-  QueryBuilder<Alarm, bool, QQueryOperations> mathBeforeSnoozeProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'mathBeforeSnooze');
-    });
-  }
-
   QueryBuilder<Alarm, int, QQueryOperations> maxSnoozeCountProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'maxSnoozeCount');
@@ -3944,24 +3013,6 @@ extension AlarmQueryProperty on QueryBuilder<Alarm, Alarm, QQueryProperty> {
     });
   }
 
-  QueryBuilder<Alarm, bool, QQueryOperations> noPhoneFlipProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'noPhoneFlip');
-    });
-  }
-
-  QueryBuilder<Alarm, bool, QQueryOperations> preAlarmEnabledProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'preAlarmEnabled');
-    });
-  }
-
-  QueryBuilder<Alarm, int, QQueryOperations> preAlarmMinutesProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'preAlarmMinutes');
-    });
-  }
-
   QueryBuilder<Alarm, List<int>, QQueryOperations> repeatDaysProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'repeatDays');
@@ -3977,12 +3028,6 @@ extension AlarmQueryProperty on QueryBuilder<Alarm, Alarm, QQueryProperty> {
   QueryBuilder<Alarm, bool, QQueryOperations> showMotivationalQuoteProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'showMotivationalQuote');
-    });
-  }
-
-  QueryBuilder<Alarm, int, QQueryOperations> skipCountProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'skipCount');
     });
   }
 
@@ -4010,12 +3055,6 @@ extension AlarmQueryProperty on QueryBuilder<Alarm, Alarm, QQueryProperty> {
     });
   }
 
-  QueryBuilder<Alarm, String?, QQueryOperations> spotifyPlaylistUriProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'spotifyPlaylistUri');
-    });
-  }
-
   QueryBuilder<Alarm, DateTime, QQueryOperations> timeProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'time');
@@ -4034,22 +3073,9 @@ extension AlarmQueryProperty on QueryBuilder<Alarm, Alarm, QQueryProperty> {
     });
   }
 
-  QueryBuilder<Alarm, double, QQueryOperations> volumeProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'volume');
-    });
-  }
-
   QueryBuilder<Alarm, bool, QQueryOperations> wakeUpCheckEnabledProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'wakeUpCheckEnabled');
-    });
-  }
-
-  QueryBuilder<Alarm, bool, QQueryOperations>
-      weatherAnnouncementEnabledProperty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'weatherAnnouncementEnabled');
     });
   }
 }

@@ -32,7 +32,7 @@ Future<Isar> bootstrap() async {
   // Initialize Isar database
   final dir = await getApplicationDocumentsDirectory();
   final isar = await Isar.open(
-    [AlarmSchema, SleepRecordSchema, AlarmStatsSchema, AggregatedStatsSchema],
+    [AlarmSchema, SleepRecordSchema, AlarmStatsSchema],
     directory: dir.path,
   );
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:isar/isar.dart';
@@ -21,11 +23,57 @@ class _NapTimerScreenState extends State<NapTimerScreen> {
   int _selectedMinutes = 20;
   String _selectedPreset = 'Power Nap';
   Alarm? _activeNap;
+  bool _isNapActive = false;
+  DateTime? _napEndTime;
+  Timer? _countdownTimer;
 
   @override
   void initState() {
     super.initState();
     _loadActiveNap();
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Drive the active-nap countdown from the stored alarm time (#53).
+  void _startCountdown(Alarm nap) {
+    _countdownTimer?.cancel();
+    _isNapActive = true;
+    _napEndTime = nap.time;
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final remaining = _remaining;
+      if (remaining <= Duration.zero) {
+        _countdownTimer?.cancel();
+        _countdownTimer = null;
+      }
+      setState(() {});
+    });
+  }
+
+  void _stopCountdown() {
+    _countdownTimer?.cancel();
+    _countdownTimer = null;
+    _isNapActive = false;
+    _napEndTime = null;
+  }
+
+  Duration get _remaining {
+    final end = _napEndTime;
+    if (!_isNapActive || end == null) return Duration.zero;
+    final left = end.difference(DateTime.now());
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  String get _remainingString {
+    final remaining = _remaining;
+    final minutes = remaining.inMinutes;
+    final seconds = remaining.inSeconds % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')} left';
   }
 
   Future<void> _loadActiveNap() async {
@@ -36,7 +84,13 @@ class _NapTimerScreenState extends State<NapTimerScreen> {
           .isEnabledEqualTo(true)
           .findAll();
       if (!mounted) return;
-      setState(() => _activeNap = naps.isEmpty ? null : naps.first);
+      if (naps.isEmpty) {
+        _stopCountdown();
+        setState(() => _activeNap = null);
+      } else {
+        _startCountdown(naps.first);
+        setState(() => _activeNap = naps.first);
+      }
     } catch (_) {
       // The screen still works for starting a nap; only the cancel card is
       // unavailable if the lookup fails.
@@ -56,6 +110,7 @@ class _NapTimerScreenState extends State<NapTimerScreen> {
     try {
       await AlarmService.deleteAlarm(nap);
       if (!mounted) return;
+      _stopCountdown();
       setState(() => _activeNap = null);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -181,6 +236,15 @@ class _NapTimerScreenState extends State<NapTimerScreen> {
             style: const TextStyle(
               color: Colors.white,
               fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _remainingString,
+            style: TextStyle(
+              color: AppColors.primary,
+              fontSize: 14,
               fontWeight: FontWeight.w600,
             ),
           ),

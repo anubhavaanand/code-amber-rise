@@ -72,6 +72,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Nap active'), findsOneWidget);
+    // #53: the active nap shows a live countdown.
+    expect(find.textContaining('left'), findsOneWidget);
     expect(find.text('Cancel active nap'), findsOneWidget);
 
     // Drive confirm + delete inside runAsync so the Isar write runs in the

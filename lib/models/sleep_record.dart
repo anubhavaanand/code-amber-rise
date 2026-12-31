@@ -8,6 +8,7 @@ part 'sleep_record.g.dart';
 class SleepRecord {
   Id id = Isar.autoIncrement;
   
+  @Index()
   late DateTime bedTime;
   late DateTime wakeTime;
   late int sleepQuality; // 0-100 score
