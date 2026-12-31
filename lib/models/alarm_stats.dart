@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:isar/isar.dart';
 
 part 'alarm_stats.g.dart';
@@ -113,9 +115,10 @@ class MotivationalQuotes {
     "Today's actions become tomorrow's habits. 🔄",
   ];
   
-  static String getRandomQuote() {
-    final random = DateTime.now().millisecondsSinceEpoch % quotes.length;
-    return quotes[random];
+  /// A random quote. Pass [random] to make it deterministic in tests (#49).
+  static String getRandomQuote({Random? random}) {
+    final rng = random ?? Random();
+    return quotes[rng.nextInt(quotes.length)];
   }
   
   static String getQuoteOfTheDay() {

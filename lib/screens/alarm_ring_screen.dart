@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/alarm.dart';
+import '../models/alarm_stats.dart';
 import '../missions/math_mission.dart';
 import '../missions/shake_mission.dart';
 import '../missions/memory_mission.dart';
@@ -13,6 +15,7 @@ import '../missions/walking_mission.dart';
 import '../missions/squat_mission.dart';
 import '../services/alarm_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/rise_ui.dart';
 
 class AlarmRingScreen extends StatefulWidget {
   final Map<String, dynamic>? initialData;
@@ -37,6 +40,8 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
   int _maxSnoozes = 3;
   int _snoozeDurationMinutes = 5;
   String? _missionData;
+  bool _showMotivationalQuote = false;
+  String? _quote;
 
   /// When the mission became visible, so completion time can be recorded.
   DateTime? _missionShownAt;
@@ -82,6 +87,9 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
       _snoozeDurationMinutes = alarm.snoozeDurationMinutes;
       _snoozeCount = alarm.currentSnoozeCount;
       _missionData = alarm.missionData;
+      _showMotivationalQuote = alarm.showMotivationalQuote;
+      // Shown on the mission intro when the alarm asks for one (#49).
+      _quote = _showMotivationalQuote ? MotivationalQuotes.getRandomQuote() : null;
     });
   }
   
@@ -117,20 +125,46 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
         ? 0
         : DateTime.now().difference(_missionShownAt!).inSeconds;
 
-    // Stop alarm sound
-    await AlarmService.stopAlarm();
+    // Stop the alarm sound. If the native stop fails the ring screen must stay
+    // up rather than dismiss while the alarm keeps playing (#164).
+    try {
+      await AlarmService.stopAlarm();
+    } catch (e) {
+      if (mounted) {
+        showRiseToast(
+          context,
+          'Could not stop the alarm. Try again.',
+          icon: CupertinoIcons.exclamationmark_triangle_fill,
+          color: AppColors.error,
+        );
+      }
+      return;
+    }
 
     // Record the outcome. Nothing wrote AlarmStats before, so the stats
-    // screen and the You-tab streak had no data to read.
-    await AlarmService.recordOutcome(
-      alarmId: _alarmId,
-      scheduledTime: DateTime.now().subtract(Duration(seconds: missionSeconds)),
-      snoozeCount: _snoozeCount,
-      missionAttempts: _missionAttempts + 1,
-      missionSeconds: missionSeconds,
-      dismissed: true,
-      missionType: _missionType.name,
-    );
+    // screen and the You-tab streak had no data to read. A failed write is
+    // surfaced instead of being swallowed (#156); the alarm is already
+    // stopped, so dismissal still proceeds.
+    try {
+      await AlarmService.recordOutcome(
+        alarmId: _alarmId,
+        scheduledTime: DateTime.now().subtract(Duration(seconds: missionSeconds)),
+        snoozeCount: _snoozeCount,
+        missionAttempts: _missionAttempts + 1,
+        missionSeconds: missionSeconds,
+        dismissed: true,
+        missionType: _missionType.name,
+      );
+    } catch (e) {
+      if (mounted) {
+        showRiseToast(
+          context,
+          'Could not save this wake-up to your stats.',
+          icon: CupertinoIcons.exclamationmark_triangle_fill,
+          color: AppColors.error,
+        );
+      }
+    }
     // Schedule wake-up verification (only when the alarm asks for it).
     final alarm = await AlarmService.getAlarm(_alarmId);
     if (alarm?.wakeUpCheckEnabled ?? false) {
@@ -298,6 +332,19 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
                 textAlign: TextAlign.center,
               ),
               
+              if (_quote != null) ...[
+                const SizedBox(height: 24),
+                Text(
+                  _quote!,
+                  style: TextStyle(
+                    color: AppColors.onSurfaceVariant,
+                    fontSize: 16,
+                    fontStyle: FontStyle.italic,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+
               const SizedBox(height: 60),
               
               // Difficulty indicator
@@ -375,23 +422,48 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
     _snoozeCount++;
     await AlarmService.setSnoozeCount(_alarmId, _snoozeCount);
 
-    // Stop current alarm
-    await AlarmService.stopAlarm();
+    // Stop current alarm; keep the screen up if the native stop fails (#164).
+    try {
+      await AlarmService.stopAlarm();
+    } catch (e) {
+      _snoozeCount--;
+      await AlarmService.setSnoozeCount(_alarmId, _snoozeCount);
+      if (mounted) {
+        showRiseToast(
+          context,
+          'Could not stop the alarm. Try again.',
+          icon: CupertinoIcons.exclamationmark_triangle_fill,
+          color: AppColors.error,
+        );
+      }
+      return;
+    }
 
     // Repeating alarms still need tomorrow's occurrence armed.
     await AlarmService.rearmAfterSnooze(_alarmId, firedAt: _firedAt);
 
-    // Record the snooze so the stats have a count.
-    await AlarmService.recordOutcome(
-      alarmId: _alarmId,
-      scheduledTime: DateTime.now().add(Duration(minutes: snoozeDuration)),
-      snoozeCount: _snoozeCount,
-      missionAttempts: _missionAttempts,
-      missionSeconds: 0,
-      dismissed: false,
-      missionType: _missionType.name,
-      notes: 'snoozed',
-    );
+    // Record the snooze so the stats have a count; surface a lost write (#156).
+    try {
+      await AlarmService.recordOutcome(
+        alarmId: _alarmId,
+        scheduledTime: DateTime.now().add(Duration(minutes: snoozeDuration)),
+        snoozeCount: _snoozeCount,
+        missionAttempts: _missionAttempts,
+        missionSeconds: 0,
+        dismissed: false,
+        missionType: _missionType.name,
+        notes: 'snoozed',
+      );
+    } catch (e) {
+      if (mounted) {
+        showRiseToast(
+          context,
+          'Could not save this snooze to your stats.',
+          icon: CupertinoIcons.exclamationmark_triangle_fill,
+          color: AppColors.error,
+        );
+      }
+    }
     // Schedule the snooze ring through AlarmManager so it survives the app
     // being backgrounded or killed before it fires.
     final snoozeTime = DateTime.now().add(Duration(minutes: snoozeDuration));

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/alarm.dart';
 import '../models/alarm_stats.dart';
 import 'log.dart';
@@ -9,12 +10,34 @@ import 'log.dart';
 class AlarmService {
   static const MethodChannel _channel = MethodChannel('com.rise.app.alarm');
   static Isar? _isar;
-  
+
+  /// User's sleep goal in minutes, used as the default smart-alarm sleep
+  /// length. Loaded from SharedPreferences `sleep_goal_hours` (#46).
+  static int _idealSleepMinutes = 8 * 60;
+
   static Future<void> initialize(Isar isar) async {
     _isar = isar;
-    
+
     // Set up method call handler for native → Flutter communication
     _channel.setMethodCallHandler(_handleMethodCall);
+
+    await loadSleepGoal();
+  }
+
+  /// Read the user's sleep goal (`sleep_goal_hours`) into memory.
+  ///
+  /// Best-effort: prefs can be unavailable in tests or early startup, in
+  /// which case the 8 hour fallback stays in place.
+  static Future<void> loadSleepGoal() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final hours = prefs.getDouble('sleep_goal_hours');
+      if (hours != null && hours > 0) {
+        _idealSleepMinutes = (hours * 60).round();
+      }
+    } catch (e) {
+      logError('❌ Error reading sleep goal: $e');
+    }
   }
   
   /// Schedule an alarm using native Android AlarmManager.
@@ -36,11 +59,7 @@ class AlarmService {
     // Resolve the trigger before persisting so a one-time alarm is never armed
     // in the past: AlarmManager.setAlarmClock would fire it the instant it is
     // scheduled, ringing the app the moment the user saves (#7).
-    final triggerTime = alarm.repeatDays.isEmpty
-        ? nextOneTimeTrigger(alarm.time)
-        : after == null
-            ? calculateNextAlarmTime(alarm)
-            : nextRepeatTime(alarm, after);
+    final triggerTime = _resolveTrigger(alarm, after: after);
 
     // Keep the stored time at the trigger we actually arm, so the alarm list
     // and a later boot reschedule agree with the native schedule.
@@ -55,22 +74,7 @@ class AlarmService {
     });
 
     // Schedule via native code and ask whether it actually armed the alarm.
-    bool scheduled = false;
-    try {
-      final result = await _channel.invokeMethod<bool>('scheduleAlarm', {
-        'alarmId': alarm.id,
-        'triggerTime': triggerTime.millisecondsSinceEpoch,
-        'missionType': alarm.missionType.name,
-        'difficulty': alarm.missionDifficulty,
-        'gentleEnabled': alarm.gentleWakeEnabled,
-        'gentleDurationMs': alarm.gentleWakeDurationSeconds * 1000,
-        'smartAlarmEnabled': alarm.smartAlarmEnabled,
-        'smartAlarmWindowMinutes': alarm.smartAlarmWindowMinutes,
-      });
-      scheduled = result == true;
-    } catch (e) {
-      logError('❌ Error scheduling alarm: $e');
-    }
+    final scheduled = await _scheduleNative(alarm, triggerTime);
 
     if (!scheduled) {
       // The OS did not arm this alarm. Roll the enabled state back so the list
@@ -89,6 +93,36 @@ class AlarmService {
 
     logDebug('✅ Alarm ${alarm.id} scheduled for ${alarm.timeString}');
     return true;
+  }
+
+  /// The instant [alarm] should next fire, as [scheduleAlarm] arms it.
+  static DateTime _resolveTrigger(Alarm alarm, {DateTime? after}) {
+    if (alarm.repeatDays.isEmpty) return nextOneTimeTrigger(alarm.time);
+    if (after == null) return calculateNextAlarmTime(alarm);
+    return nextRepeatTime(alarm, after);
+  }
+
+  /// Ask the OS to arm [alarm] at [triggerTime].
+  ///
+  /// Returns true when the OS confirmed the schedule. Never throws: a refused
+  /// schedule is reported as false so callers can roll back.
+  static Future<bool> _scheduleNative(Alarm alarm, DateTime triggerTime) async {
+    try {
+      final result = await _channel.invokeMethod<bool>('scheduleAlarm', {
+        'alarmId': alarm.id,
+        'triggerTime': triggerTime.millisecondsSinceEpoch,
+        'missionType': alarm.missionType.name,
+        'difficulty': alarm.missionDifficulty,
+        'gentleEnabled': alarm.gentleWakeEnabled,
+        'gentleDurationMs': alarm.gentleWakeDurationSeconds * 1000,
+        'smartAlarmEnabled': alarm.smartAlarmEnabled,
+        'smartAlarmWindowMinutes': alarm.smartAlarmWindowMinutes,
+      });
+      return result == true;
+    } catch (e) {
+      logError('❌ Error scheduling alarm: $e');
+      return false;
+    }
   }
   
   /// Cancel the native alarm.
@@ -138,8 +172,14 @@ class AlarmService {
   }
   
   /// Delete an alarm completely
+  ///
+  /// Aborts without touching the database when the native cancel fails, so a
+  /// deleted alarm can never stay armed in AlarmManager and ring later (#10).
   static Future<void> deleteAlarm(Alarm alarm) async {
-    await cancelAlarm(alarm.id);
+    final cancelled = await cancelAlarm(alarm.id);
+    if (!cancelled) {
+      throw Exception('Could not cancel native alarm ${alarm.id}');
+    }
 
     await _isar!.writeTxn(() async {
       await _isar!.alarms.delete(alarm.id);
@@ -199,20 +239,42 @@ class AlarmService {
     }
   }
 
-  /// Reschedule all active alarms (called after boot)
+  /// Reschedule all active alarms (called after boot).
+  ///
+  /// All native schedules run first, then every alarm's resulting state is
+  /// persisted in a single transaction, so one refused schedule never leaves
+  /// the database half-updated (#35).
   static Future<void> rescheduleAllAlarms() async {
     if (_isar == null) return;
-    
+
     final alarms = await _isar!.alarms
         .filter()
         .isEnabledEqualTo(true)
         .findAll();
-    
+
     logDebug('🔄 Rescheduling ${alarms.length} active alarms...');
-    
+
+    final changed = <Alarm>[];
     for (final alarm in alarms) {
-      await scheduleAlarm(alarm);
+      final triggerTime = _resolveTrigger(alarm);
+      if (alarm.repeatDays.isEmpty &&
+          !triggerTime.isAtSameMomentAs(alarm.time)) {
+        alarm.time = triggerTime;
+      }
+      final armed = await _scheduleNative(alarm, triggerTime);
+      if (!armed) {
+        logError('❌ Alarm ${alarm.id} was not armed; disabling it');
+        alarm.isEnabled = false;
+      }
+      changed.add(alarm);
     }
+
+    if (changed.isEmpty) return;
+    await _isar!.writeTxn(() async {
+      for (final alarm in changed) {
+        await _isar!.alarms.put(alarm);
+      }
+    });
   }
   
   /// Schedule a snooze ring through AlarmManager.
@@ -287,11 +349,13 @@ class AlarmService {
   ///   min( max(alarmTime - window, sleepStart + idealSleep), alarmTime )
   ///
   /// [sleepStart] is when tracking began; [idealSleepMinutes] is the user's
-  /// target sleep length. When either is unknown the window start is used.
+  /// target sleep length, defaulting to the `sleep_goal_hours` preference
+  /// (loaded by [loadSleepGoal], #46). When [sleepStart] is unknown the window
+  /// start is used.
   static DateTime earliestSmartFireTime(
     Alarm alarm, {
     DateTime? sleepStart,
-    int idealSleepMinutes = 60,
+    int? idealSleepMinutes,
   }) {
     final trigger =
         alarm.repeatDays.isEmpty ? alarm.time : calculateNextAlarmTime(alarm);
@@ -304,7 +368,8 @@ class AlarmService {
         trigger.subtract(Duration(minutes: alarm.smartAlarmWindowMinutes));
     if (sleepStart == null) return windowStart;
 
-    final afterIdeal = sleepStart.add(Duration(minutes: idealSleepMinutes));
+    final ideal = idealSleepMinutes ?? _idealSleepMinutes;
+    final afterIdeal = sleepStart.add(Duration(minutes: ideal));
     final lowerBound = afterIdeal.isAfter(windowStart) ? afterIdeal : windowStart;
     return lowerBound.isBefore(trigger) ? lowerBound : trigger;
   }
@@ -346,6 +411,9 @@ class AlarmService {
   /// Nothing wrote `AlarmStats` before, so snooze counts, wake delay and
   /// mission times were permanently empty even though the stats screen read
   /// them. Call this on every dismiss and snooze.
+  ///
+  /// Failures propagate: a lost write must not be silently reported as a
+  /// recorded outcome (#156).
   static Future<void> recordOutcome({
     required int alarmId,
     required DateTime scheduledTime,
@@ -356,34 +424,29 @@ class AlarmService {
     String missionType = 'math',
     String? notes,
   }) async {
-    if (_isar == null) return;
-    try {
-      final stats = AlarmStats.create(
-        alarmId: alarmId,
-        scheduledTime: scheduledTime,
-      )
-        ..snoozeCount = snoozeCount
-        ..missionAttempts = missionAttempts
-        ..missionSuccessTime = missionSeconds
-        ..dismissed = dismissed
-        ..missionType = missionType
-        ..actualWakeTime = DateTime.now()
-        ..notes = notes;
-      await _isar!.writeTxn(() async {
-        await _isar!.alarmStats.put(stats);
-      });
-    } catch (e) {
-      logError('❌ Error recording alarm stats: $e');
-    }
+    if (_isar == null) throw Exception('AlarmService not initialized');
+    final stats = AlarmStats.create(
+      alarmId: alarmId,
+      scheduledTime: scheduledTime,
+    )
+      ..snoozeCount = snoozeCount
+      ..missionAttempts = missionAttempts
+      ..missionSuccessTime = missionSeconds
+      ..dismissed = dismissed
+      ..missionType = missionType
+      ..actualWakeTime = DateTime.now()
+      ..notes = notes;
+    await _isar!.writeTxn(() async {
+      await _isar!.alarmStats.put(stats);
+    });
   }
 
-  /// Stop currently ringing alarm
+  /// Stop currently ringing alarm.
+  ///
+  /// Throws when the native stop fails so the ring screen stays up instead of
+  /// dismissing while the alarm keeps playing (#164).
   static Future<void> stopAlarm() async {
-    try {
-      await _channel.invokeMethod('stopAlarm');
-    } catch (e) {
-      logError('❌ Error stopping alarm: $e');
-    }
+    await _channel.invokeMethod('stopAlarm');
   }
   
   /// Handle method calls from native code
