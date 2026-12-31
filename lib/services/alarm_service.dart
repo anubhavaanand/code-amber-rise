@@ -118,6 +118,7 @@ class AlarmService {
         'gentleDurationMs': alarm.gentleWakeDurationSeconds * 1000,
         'smartAlarmEnabled': alarm.smartAlarmEnabled,
         'smartAlarmWindowMinutes': alarm.smartAlarmWindowMinutes,
+        'repeatDays': alarm.repeatDays,
       });
       return result == true;
     } catch (e) {
