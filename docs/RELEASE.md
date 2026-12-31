@@ -39,7 +39,9 @@ flutter build apk --release --split-per-abi
 ```
 
 A universal APK is still available with `flutter build apk --release` when
-needed.
+needed. `android/app/build.gradle.kts` restricts `abiFilters` to
+`armeabi-v7a`, `arm64-v8a` and `x86_64` (the ABIs Flutter supports) so a
+universal APK does not pull in unsupported x86 libraries from plugins.
 
 Release builds enable R8 code shrinking and resource shrinking. Keep rules for
 classes that rely on reflection or Android resources live in
@@ -63,14 +65,14 @@ with the manifest:
   function in the declaration.
 - **Full-screen intent** (`USE_FULL_SCREEN_INTENT`): required to show the ringing
   alarm screen over the lock screen.
-- **System alert window** (`SYSTEM_ALERT_WINDOW`): used for the alarm ringing
-  overlay where permitted; explain that it only appears while an alarm rings.
 - **Foreground services**: `mediaPlayback` for the ringing alarm service and
-  `health` for sleep tracking, each with the matching
-  `FOREGROUND_SERVICE_*` permission. Camera, notification and sensor
-  permissions are requested at runtime when a feature needs them.
-- A privacy policy URL is required for any app that requests camera or health
-  permissions. See `docs/` for the product's offline data handling.
+  `dataSync` for the smart-alarm accelerometer sampler, each with the matching
+  `FOREGROUND_SERVICE_*` permission. The sampler reads the raw accelerometer to
+  time an alarm and never sends or stores health data, so no health foreground
+  service type or Play health declaration is requested. Camera, notification and
+  sensor permissions are requested at runtime when a feature needs them.
+- A privacy policy URL is required for any app that requests camera or
+  notification permissions. See `docs/` for the product's offline data handling.
 
 The manifest is not changed by release configuration; review permission changes
 against this list before each submission.

@@ -12,7 +12,12 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <!-- The smart-alarm sampler is a foreground data-sync style service, not a
+         health app: it reads the raw accelerometer to time an alarm and sends
+         no data anywhere. FOREGROUND_SERVICE_DATA_SYNC (with
+         foregroundServiceType="dataSync") keeps the startForeground() contract
+         legal without requiring the Play health declaration (#90). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.DISABLE_KEYGUARD" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
@@ -74,7 +79,7 @@
             android:name=".SleepTrackingService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="health" />
+            android:foregroundServiceType="dataSync" />
         
         <!-- Alarm Receiver - Triggered by AlarmManager -->
         <receiver

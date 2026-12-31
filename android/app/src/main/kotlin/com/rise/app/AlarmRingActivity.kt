@@ -42,11 +42,7 @@ class AlarmRingActivity : Activity() {
             return
         }
         flutterIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-        flutterIntent.putExtra("route", "/alarm-ring")
-        flutterIntent.putExtra("alarmId", alarmId)
-        flutterIntent.putExtra("missionType", missionType)
-        flutterIntent.putExtra("difficulty", difficulty)
-        flutterIntent.putExtra("scheduledTime", scheduledTime)
+        InternalLaunch.setAlarm(alarmId, missionType, difficulty, scheduledTime)
 
         startActivity(flutterIntent)
         finish()
