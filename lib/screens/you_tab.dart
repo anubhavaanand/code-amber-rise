@@ -6,6 +6,7 @@ import '../models/sleep_record.dart';
 import '../services/log.dart';
 import '../services/sleep_analytics.dart';
 import '../theme/app_theme.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/rise_button.dart';
 import '../widgets/rise_ui.dart';
 import 'stats_screen.dart';
@@ -290,7 +291,7 @@ class _ScoreCard extends StatelessWidget {
     final theme = Theme.of(context);
 
     if (stats.nights == 0) {
-      return const _EmptyCard(
+      return const EmptyState(
         icon: Icons.insights_outlined,
         title: 'Nothing to score yet',
         subtitle: 'Track a few nights and your score appears here.',
@@ -422,7 +423,7 @@ class _StreakCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (stats.nights == 0) {
-      return const _EmptyCard(
+      return const EmptyState(
         icon: Icons.local_fire_department_outlined,
         title: 'No streak yet',
         subtitle: 'A streak starts the first night you hit your goal.',
@@ -461,7 +462,7 @@ class _AveragesCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (stats.nights == 0) {
-      return const _EmptyCard(
+      return const EmptyState(
         icon: Icons.bar_chart_outlined,
         title: 'No averages yet',
         subtitle: 'These fill in as you track more nights.',
@@ -505,7 +506,7 @@ class _RhythmCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (records.isEmpty) {
-      return const _EmptyCard(
+      return const EmptyState(
         icon: Icons.wb_twilight_outlined,
         title: 'No rhythm yet',
         subtitle: 'Sleep debt, chronotype and social jetlag appear after a few '
@@ -707,45 +708,4 @@ class _Row extends StatelessWidget {
       ),
     );
   }
-}
-
-class _EmptyCard extends StatelessWidget {
-  const _EmptyCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) => Card(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Row(
-            children: [
-              Icon(icon, color: AppColors.onSurfaceVariant, size: 22),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: const TextStyle(fontSize: 14.5)),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
 }

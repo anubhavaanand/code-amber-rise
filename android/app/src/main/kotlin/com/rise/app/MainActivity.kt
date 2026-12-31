@@ -2,6 +2,7 @@ package com.rise.app
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -131,6 +132,24 @@ class MainActivity : FlutterActivity() {
             }
         }
         
+        // Keeps the night clock screen on while it is visible (#125).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.rise.app.wakelock").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "keepScreenOn" -> {
+                    val on = call.argument<Boolean>("on") ?: false
+                    runOnUiThread {
+                        if (on) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        } else {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        }
+                    }
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         // Set up MethodChannel for receiving alarm launch intents
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, INTENT_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {

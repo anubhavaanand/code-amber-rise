@@ -29,6 +29,10 @@ class SleepTrackingService {
     return _instance!;
   }
 
+  /// The singleton if it has been initialised, else null. Screens that can be
+  /// shown before the service is ready (e.g. widget tests) use this.
+  static SleepTrackingService? get maybeInstance => _instance;
+
   final Isar _isar;
 
   // ── Settings ──────────────────────────────────────────────────────────────
