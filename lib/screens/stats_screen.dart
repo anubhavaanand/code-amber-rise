@@ -1,7 +1,57 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';import 'package:flutter_animate/flutter_animate.dart';
 import 'package:isar/isar.dart';
+import '../models/alarm.dart';
 import '../models/alarm_stats.dart';
+
+/// Display label for a stored mission type. Stats store the enum name
+/// (e.g. `math`); the breakdown and achievements look up display names (#55).
+String missionLabel(String key) {
+  if (key.isEmpty) return 'Unknown';
+  for (final type in MissionType.values) {
+    if (type.name == key) return type.displayName;
+  }
+  return key;
+}
+
+/// Current and best runs of consecutive calendar days that have at least one
+/// dismissed alarm (#57). Days are compared in UTC so DST shifts cannot break
+/// a run.
+({int current, int best}) computeAlarmStreaks(
+  Iterable<AlarmStats> stats, {
+  DateTime? now,
+}) {
+  final days = <DateTime>{};
+  for (final stat in stats) {
+    if (!stat.dismissed) continue;
+    days.add(DateTime.utc(stat.date.year, stat.date.month, stat.date.day));
+  }
+  if (days.isEmpty) return (current: 0, best: 0);
+
+  final today = now ?? DateTime.now();
+  final todayUtc = DateTime.utc(today.year, today.month, today.day);
+  final yesterdayUtc = todayUtc.subtract(const Duration(days: 1));
+
+  var current = 0;
+  var cursor = days.contains(todayUtc) ? todayUtc : yesterdayUtc;
+  while (days.contains(cursor)) {
+    current++;
+    cursor = cursor.subtract(const Duration(days: 1));
+  }
+
+  final sorted = days.toList()..sort();
+  var best = 1;
+  var run = 1;
+  for (var i = 1; i < sorted.length; i++) {
+    if (sorted[i].difference(sorted[i - 1]).inDays == 1) {
+      run++;
+      if (run > best) best = run;
+    } else {
+      run = 1;
+    }
+  }
+  return (current: current, best: best);
+}
 
 /// Statistics & Insights Screen - PREMIUM FEATURE (FREE!)
 class StatsScreen extends StatefulWidget {
@@ -29,27 +79,19 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 
   Future<void> _loadStats() async {
-    // Load recent alarm stats
+    // Load every alarm stat: totals, streaks and the weekly chart must not
+    // be truncated at an arbitrary 100-row window (#56, #59).
     final stats = await widget.isar.alarmStats
         .where()
         .sortByDateDesc()
-        .limit(100)
         .findAll();
 
     // Calculate aggregates
-    int streak = 0;
-    int bestStreak = 0;
+    final streaks = computeAlarmStreaks(stats);
     double totalDelay = 0;
     final missionUsage = <String, int>{};
 
     for (final stat in stats) {
-      if (stat.dismissed) {
-        streak++;
-        if (streak > bestStreak) bestStreak = streak;
-      } else {
-        streak = 0;
-      }
-      
       totalDelay += stat.wakeDelay;
       missionUsage[stat.missionType] = (missionUsage[stat.missionType] ?? 0) + 1;
     }
@@ -61,8 +103,8 @@ class _StatsScreenState extends State<StatsScreen> {
     setState(() {
       _recentStats = stats;
       _totalAlarms = stats.length;
-      _currentStreak = streak;
-      _bestStreak = bestStreak;
+      _currentStreak = streaks.current;
+      _bestStreak = streaks.best;
       _avgWakeDelay = stats.isNotEmpty ? totalDelay / stats.length : 0;
       _missionUsage = missionUsage;
       _isLoading = false;
@@ -308,7 +350,7 @@ class _StatsScreenState extends State<StatsScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          e.key.isNotEmpty ? e.key : 'Unknown',
+                          missionLabel(e.key),
                           style: const TextStyle(color: Colors.white),
                         ),
                         Text(
@@ -424,7 +466,7 @@ class _StatsScreenState extends State<StatsScreen> {
       {'icon': '🌅', 'name': 'Early Bird', 'desc': 'Wake before 6 AM', 'unlocked': _totalAlarms > 0},
       {'icon': '🔥', 'name': 'On Fire', 'desc': '7 day streak', 'unlocked': _bestStreak >= 7},
       {'icon': '💪', 'name': 'Unstoppable', 'desc': '30 day streak', 'unlocked': _bestStreak >= 30},
-      {'icon': '🧠', 'name': 'Brain Power', 'desc': 'Complete 50 math missions', 'unlocked': (_missionUsage['Math Problem'] ?? 0) >= 50},
+      {'icon': '🧠', 'name': 'Brain Power', 'desc': 'Complete 50 math missions', 'unlocked': (_missionUsage['math'] ?? 0) >= 50},
       {'icon': '🏃', 'name': 'Active Waker', 'desc': 'Use 5 different missions', 'unlocked': _missionUsage.length >= 5},
       {'icon': '👑', 'name': 'Alarm Master', 'desc': '100 total alarms', 'unlocked': _totalAlarms >= 100},
     ];
