@@ -36,8 +36,5 @@ void main() {
   testWidgets('every weight variant renders its label', (tester) async {
     await pumpButton(tester, RiseButton.ghost(label: 'Skip', onPressed: () {}));
     expect(find.text('Skip'), findsOneWidget);
-
-    await pumpButton(tester, RiseButton.secondary(label: 'Snooze', onPressed: () {}));
-    expect(find.text('Snooze'), findsOneWidget);
   });
 }

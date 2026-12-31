@@ -30,6 +30,10 @@ class SleepTrackingService {
     return _instance!;
   }
 
+  /// The singleton if it has been initialised, else null. Screens that can be
+  /// shown before the service is ready (e.g. widget tests) use this.
+  static SleepTrackingService? get maybeInstance => _instance;
+
   final Isar _isar;
 
   // ── Settings ──────────────────────────────────────────────────────────────
@@ -145,6 +149,7 @@ class SleepTrackingService {
     return _instance!;
   }
 
+
   /// The configured bedtime, falling back to the 22:00 default before the
   /// service is initialised (e.g. in isolated widget tests).
   static TimeOfDay get configuredBedtime =>
@@ -208,6 +213,15 @@ class SleepTrackingService {
     final hour = prefs.getInt('bedtime_hour');
     final minute = prefs.getInt('bedtime_minute');
     _bedtime = bedtimeFromStored(hour: hour, minute: minute);
+  }
+
+  /// Re-read persisted settings into memory and re-sync auto-detection.
+  ///
+  /// For settings written straight to SharedPreferences (such as a persona
+  /// preset's defaults) rather than through [saveSettings].
+  Future<void> reloadSettings() async {
+    await _loadSettings();
+    _syncAutoDetection();
   }
 
   /// Persist updated settings.  Pass only the fields you want to change.

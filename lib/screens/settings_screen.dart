@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' show TimeOfDay;
 
@@ -36,6 +38,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   TimeOfDay _bedtime = const TimeOfDay(hour: 22, minute: 0);
 
   bool _loading = true;
+  Timer? _debounce;
 
   @override
   void initState() {
@@ -46,6 +49,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _debounce?.cancel();
     super.dispose();
   }
 
@@ -119,10 +123,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ],
     );
 
-    if (selected == null) return;
-    // Selecting a persona re-applies its defaults, which is a deliberate,
-    // confirmed action - the same rule as onboarding.
+    if (selected == null || !mounted) return;
+
+    // Selecting a persona overwrites settings, so show what changes and
+    // apply only after the user confirms (#118).
+    final changes = await PresetService.changesFor(selected);
+    if (!mounted) return;
+    const maxShown = 3;
+    final shown = changes.take(maxShown).toList();
+    if (changes.length > maxShown) {
+      shown.add('and ${changes.length - maxShown} more');
+    }
+    final confirmed = await showRiseConfirm(
+      context: context,
+      title: 'Switch to ${selected.displayName}?',
+      message: changes.isEmpty
+          ? 'Your settings already match this persona. Its morning friction '
+              'will be set to ${selected.friction.name}.'
+          : 'This replaces these settings with the ${selected.displayName} '
+              'defaults:\n\n${shown.join('\n')}',
+      confirmLabel: 'Apply defaults',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
     await PresetService.applyPreset(selected);
+    // Same as onboarding: the preset must reach the running services (#121).
+    await PresetService.refreshRunningServices();
     await _load();
   }
 
@@ -151,7 +177,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 RiseSearchField(
                   controller: _searchController,
                   placeholder: 'Search settings',
-                  onChanged: (v) => setState(() => _query = v),
+                  onChanged: (v) {
+                    _debounce?.cancel();
+                    _debounce = Timer(const Duration(milliseconds: 200), () {
+                      setState(() => _query = v);
+                    });
+                  },
                 ),
                 for (final group in groups) ...[
                   RiseSectionHeader(group.title),

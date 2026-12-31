@@ -10,15 +10,18 @@ import 'app.dart';
 import 'models/alarm.dart';
 import 'models/alarm_stats.dart';
 import 'models/sleep_record.dart';
-import 'screens/sleep_tracking_screen.dart';
+import 'screens/night_clock_screen.dart';
 import 'services/alarm_service.dart';
+import 'services/log.dart';
 import 'services/notification_service.dart';
 import 'services/sleep_tracking_service.dart';
 
-/// Boots the app: timezone data, Isar, services, permissions, orientation.
+/// Boots the app: timezone data, Isar and services.
 ///
 /// Returns the open [Isar] instance the widget tree is built on. Kept apart
-/// from [main] so the init order is readable in one place.
+/// from [main] so the init order is readable in one place. Permissions are
+/// requested separately ([requestStartupPermissions]) so they never delay the
+/// first frame (#13), and no orientation lock is applied (#172).
 Future<Isar> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -29,12 +32,11 @@ Future<Isar> bootstrap() async {
   // scheduled hours away from the user's wall clock.
   await _setDeviceTimezone();
 
-  // Initialize Isar database
+  // Initialize Isar database (#139): a transient lock/corruption gets one
+  // retry; if it still fails the error propagates to the startup gate, which
+  // shows a recoverable Retry screen instead of crashing before runApp.
   final dir = await getApplicationDocumentsDirectory();
-  final isar = await Isar.open(
-    [AlarmSchema, SleepRecordSchema, AlarmStatsSchema],
-    directory: dir.path,
-  );
+  final isar = await _openIsar(dir.path);
 
   // Initialize notification service
   await NotificationService.initialize();
@@ -50,7 +52,7 @@ Future<Isar> bootstrap() async {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       navigatorKey.currentState?.push(
         MaterialPageRoute(
-          builder: (_) => SleepTrackingScreen(isar: isar, autoStart: true),
+          builder: (_) => const NightClockScreen(autoStart: true),
         ),
       );
     });
@@ -63,15 +65,23 @@ Future<Isar> bootstrap() async {
     });
   });
 
-  // Request critical permissions
-  await _requestPermissions();
-
-  // Lock orientation to portrait
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-  ]);
-
   return isar;
+}
+
+/// Opens Isar, retrying once after a short delay on failure (#139).
+Future<Isar> _openIsar(String directory) async {
+  final schemas = [
+    AlarmSchema,
+    SleepRecordSchema,
+    AlarmStatsSchema,
+  ];
+  try {
+    return await Isar.open(schemas, directory: directory);
+  } catch (e) {
+    logError('Isar.open failed, retrying once: $e');
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    return Isar.open(schemas, directory: directory);
+  }
 }
 
 /// Sets the timezone package's local location from the device's IANA zone.
@@ -90,13 +100,21 @@ Future<void> _setDeviceTimezone() async {
   }
 }
 
-Future<void> _requestPermissions() async {
-  // Request notification permissions
-  await Permission.notification.request();
+/// Requests the startup permissions after the UI is up (#13).
+///
+/// Never awaited by [bootstrap] and never allowed to throw: a denied or
+/// unavailable permission plugin must not break a running app.
+Future<void> requestStartupPermissions() async {
+  try {
+    // Request notification permissions
+    await Permission.notification.request();
 
-  // Android-specific permissions
-  if (await Permission.scheduleExactAlarm.isDenied) {
-    await Permission.scheduleExactAlarm.request();
+    // Android-specific permissions
+    if (await Permission.scheduleExactAlarm.isDenied) {
+      await Permission.scheduleExactAlarm.request();
+    }
+  } catch (e) {
+    logError('Permission request failed: $e');
   }
 
   // Camera permission is NOT requested here (#140): only photo/barcode missions

@@ -43,6 +43,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     try {
       await PresetService.applyPreset(preset);
       await PresetService.setFriction(_friction);
+      // Push the preset into the running services (#121): reload sleep
+      // settings and schedule/cancel the bedtime reminder right away.
+      await PresetService.refreshRunningServices();
       if (!mounted) return;
       widget.onDone();
     } catch (e) {
