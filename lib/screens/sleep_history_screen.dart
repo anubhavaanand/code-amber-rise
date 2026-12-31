@@ -3,6 +3,7 @@ import 'package:isar/isar.dart';
 
 import '../models/sleep_record.dart';
 import '../theme/app_theme.dart';
+import '../widgets/rise_ui.dart';
 import '../widgets/sleep_history_card.dart';
 
 class SleepHistoryScreen extends StatefulWidget {
@@ -40,15 +41,21 @@ class _SleepHistoryScreenState extends State<SleepHistoryScreen> {
         .sortByBedTimeDesc()
         .findAll();
 
+    // The screen may have been popped while the query was running (#54).
+    if (!mounted) return;
+
+    var avgQuality = 0;
+    var avgDuration = 0;
+    var weeklyAvgQuality = 0;
     if (records.isNotEmpty) {
-      int totalQuality = 0;
-      int totalDuration = 0;
+      var totalQuality = 0;
+      var totalDuration = 0;
       for (final record in records) {
         totalQuality += record.sleepQuality;
         totalDuration += record.totalSleepMinutes;
       }
-      _avgQuality = totalQuality ~/ records.length;
-      _avgDuration = totalDuration ~/ records.length;
+      avgQuality = totalQuality ~/ records.length;
+      avgDuration = totalDuration ~/ records.length;
 
       final weekAgo = DateTime.now().subtract(const Duration(days: 7));
       final weekly = records.where((r) => r.bedTime.isAfter(weekAgo)).toList();
@@ -57,14 +64,56 @@ class _SleepHistoryScreenState extends State<SleepHistoryScreen> {
         for (final r in weekly) {
           weeklyTotal += r.sleepQuality;
         }
-        _weeklyAvgQuality = weeklyTotal ~/ weekly.length;
+        weeklyAvgQuality = weeklyTotal ~/ weekly.length;
       }
     }
 
     setState(() {
       _records = records;
+      _avgQuality = avgQuality;
+      _avgDuration = avgDuration;
+      _weeklyAvgQuality = weeklyAvgQuality;
       _isLoading = false;
+      if (_expandedIndex != null && _expandedIndex! >= records.length) {
+        _expandedIndex = null;
+      }
     });
+  }
+
+  /// Delete one night after confirmation, then reload so the averages and
+  /// weekly chart are recalculated from the remaining records (#192).
+  Future<void> _deleteRecord(int index) async {
+    final record = _records[index];
+    final confirmed = await showRiseConfirm(
+      context: context,
+      title: 'Delete this sleep record?',
+      message: 'It will be removed from your history and averages.',
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Delete',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+
+    try {
+      await widget.isar.writeTxn(() => widget.isar.sleepRecords.delete(record.id));
+      if (!mounted) return;
+      setState(() {
+        if (_expandedIndex == index) {
+          _expandedIndex = null;
+        } else if (_expandedIndex != null && _expandedIndex! > index) {
+          _expandedIndex = _expandedIndex! - 1;
+        }
+      });
+      await _loadRecords();
+    } catch (e) {
+      if (!mounted) return;
+      showRiseToast(
+        context,
+        'Could not delete this record: $e',
+        icon: Icons.error_outline,
+        color: AppColors.error,
+      );
+    }
   }
 
   @override
@@ -114,6 +163,7 @@ class _SleepHistoryScreenState extends State<SleepHistoryScreen> {
               onToggle: () => setState(
                 () => _expandedIndex = _expandedIndex == i ? null : i,
               ),
+              onDelete: () => _deleteRecord(i),
             ),
         ],
       ),
