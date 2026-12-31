@@ -75,23 +75,9 @@ class AlarmReceiver : BroadcastReceiver() {
             showFallbackNotification(context, alarmId, missionType, difficulty)
         }
 
-        // Launch full-screen activity. Background-activity limits can block
-        // this too; the service/notification is still the alarm (#97).
-        val activityIntent = Intent(context, AlarmRingActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_NO_HISTORY
-            putExtra(EXTRA_ALARM_ID, alarmId)
-            putExtra(EXTRA_ALARM_TIME, alarmTime)
-            putExtra(EXTRA_MISSION_TYPE, missionType)
-            putExtra(EXTRA_DIFFICULTY, difficulty)
-        }
-        try {
-            context.startActivity(activityIntent)
-        } catch (e: RuntimeException) {
-            Log.w(TAG, "Could not launch alarm screen; falling back to notification", e)
-            showFallbackNotification(context, alarmId, missionType, difficulty)
-        }
+        // The UI is opened by AlarmService's full-screen-intent notification.
+        // Starting an Activity directly from a background broadcast is blocked
+        // on Android 10+ and created a second, racy launch path (#34).
     }
 
     /** High-priority notification when the foreground service cannot start (#97). */
@@ -133,6 +119,7 @@ class AlarmReceiver : BroadcastReceiver() {
             .setCategory(androidx.core.app.NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
+            .setFullScreenIntent(pendingIntent, true)
             .build()
         (context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager)
             .notify(FALLBACK_NOTIFICATION_ID_OFFSET + alarmId, notification)
