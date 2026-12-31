@@ -19,7 +19,11 @@ const MethodChannel nightClockWakelockChannel =
     MethodChannel('com.rise.app.wakelock');
 
 class NightClockScreen extends StatefulWidget {
-  const NightClockScreen({super.key});
+  /// When true, tracking starts by itself on arrival (bedtime notification
+  /// tap, #279/#281) instead of waiting for the Start button.
+  final bool autoStart;
+
+  const NightClockScreen({super.key, this.autoStart = false});
 
   @override
   State<NightClockScreen> createState() => _NightClockScreenState();
@@ -61,6 +65,9 @@ class _NightClockScreenState extends State<NightClockScreen>
     });
     _startTick();
     _startSampling();
+    if (widget.autoStart && !(_service?.isTracking ?? false)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+    }
   }
 
   @override

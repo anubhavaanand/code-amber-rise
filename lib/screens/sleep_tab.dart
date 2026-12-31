@@ -39,7 +39,7 @@ class _SleepTabState extends State<SleepTab> with WidgetsBindingObserver {
     // Refresh whenever tracking state changes elsewhere (#188): stopping a
     // session from the night clock or tracking screen emits a non-tracking
     // state, so the tab reloads its record and averages.
-    _stateSub = SleepTrackingService.instance.stateStream.listen((state) {
+    _stateSub = SleepTrackingService.maybeInstance?.stateStream.listen((state) {
       if (!mounted) return;
       setState(() => _tracking = state.isTracking);
       if (!state.isTracking) _load();
