@@ -431,59 +431,70 @@ class _AlarmRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoButton(
-      padding: EdgeInsets.zero,
-      minimumSize: const Size(double.infinity, 60),
-      pressedOpacity: 0.55,
-      onPressed: onEdit,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(
-          children: [
-            Text(alarm.missionType.icon, style: const TextStyle(fontSize: 19)),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          // Only the left content opens the editor; the switch sits outside
+          // its tap target so a tap near it cannot do both (#187).
+          Expanded(
+            child: CupertinoButton(
+              padding: const EdgeInsets.only(left: 16, right: 8),
+              minimumSize: const Size(double.infinity, 60),
+              pressedOpacity: 0.55,
+              onPressed: onEdit,
+              child: Row(
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        alarm.timeString,
-                        style: AppType.title3.copyWith(
-                          color: alarm.isEnabled
-                              ? AppColors.onSurface
-                              : AppColors.onSurfaceVariant,
+                  Text(alarm.missionType.icon,
+                      style: const TextStyle(fontSize: 19)),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              alarm.timeString,
+                              style: AppType.title3.copyWith(
+                                color: alarm.isEnabled
+                                    ? AppColors.onSurface
+                                    : AppColors.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                alarm.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppType.footnote.copyWith(
+                                  color: AppColors.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          alarm.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppType.footnote.copyWith(
-                            color: AppColors.onSurfaceVariant,
+                        const SizedBox(height: 2),
+                        Text(
+                          alarm.repeatDaysString,
+                          style: AppType.caption1.copyWith(
+                            color: AppColors.onSurfaceFaint,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    alarm.repeatDaysString,
-                    style: AppType.caption1.copyWith(
-                      color: AppColors.onSurfaceFaint,
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            RiseSwitch(value: alarm.isEnabled, onChanged: (_) => onToggle()),
-          ],
-        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: RiseSwitch(value: alarm.isEnabled, onChanged: (_) => onToggle()),
+          ),
+        ],
       ),
     );
   }
