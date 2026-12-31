@@ -31,14 +31,37 @@ class _HomeShellState extends State<HomeShell> {
 
   static const _titles = ['Alarms', 'Sleep', 'You'];
 
+  /// Tabs are built on first visit and kept alive afterwards (#136), so a
+  /// cold start only runs the visible tab's initState and Isar queries.
+  late final List<Widget?> _tabs;
+  late final List<bool> _built;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabs = List<Widget?>.filled(3, null);
+    _built = List<bool>.filled(3, false);
+    _built[0] = true;
+  }
+
+  void _select(int index) {
+    setState(() {
+      _index = index;
+      _built[index] = true;
+    });
+  }
+
+  Widget _tabAt(int index) {
+    if (!_built[index]) return const SizedBox.shrink();
+    return _tabs[index] ??= switch (index) {
+      0 => AlarmsTab(isar: widget.isar),
+      1 => SleepTab(isar: widget.isar),
+      _ => YouTab(isar: widget.isar),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
-    final tabs = [
-      AlarmsTab(isar: widget.isar),
-      SleepTab(isar: widget.isar),
-      YouTab(isar: widget.isar),
-    ];
-
     return CupertinoPageScaffold(
       backgroundColor: AppColors.background,
       navigationBar: RiseNavBar(
@@ -63,7 +86,10 @@ class _HomeShellState extends State<HomeShell> {
       child: Stack(
         children: [
           Positioned.fill(
-            child: IndexedStack(index: _index, children: tabs),
+            child: IndexedStack(
+              index: _index,
+              children: [for (var i = 0; i < 3; i++) _tabAt(i)],
+            ),
           ),
           Positioned(
             left: 0,
@@ -71,7 +97,7 @@ class _HomeShellState extends State<HomeShell> {
             bottom: 0,
             child: CupertinoTabBar(
               currentIndex: _index,
-              onTap: (index) => setState(() => _index = index),
+              onTap: _select,
               backgroundColor: AppColors.background.withValues(alpha: 0.9),
               activeColor: AppColors.primary,
               inactiveColor: AppColors.onSurfaceVariant,

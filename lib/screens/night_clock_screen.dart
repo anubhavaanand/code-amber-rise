@@ -14,6 +14,10 @@ import '../widgets/hypnogram.dart';
 /// bedside clock: a large time display, a dim mode for the dark, and the night
 /// drawing itself underneath. The tracking itself is entirely
 /// [SleepTrackingService]'s job - this screen only presents and controls it.
+/// Keeps the display on while the night clock is visible (#125).
+const MethodChannel nightClockWakelockChannel =
+    MethodChannel('com.rise.app.wakelock');
+
 class NightClockScreen extends StatefulWidget {
   const NightClockScreen({super.key});
 
@@ -23,7 +27,7 @@ class NightClockScreen extends StatefulWidget {
 
 class _NightClockScreenState extends State<NightClockScreen>
     with WidgetsBindingObserver {
-  SleepTrackingService? get _service => SleepTrackingService.instance;
+  SleepTrackingService? get _service => SleepTrackingService.maybeInstance;
 
   StreamSubscription<SleepTrackingState>? _stateSub;
   Timer? _tick;
@@ -37,10 +41,21 @@ class _NightClockScreenState extends State<NightClockScreen>
   /// Movement samples collected this session, one per 10 s, for the live graph.
   final List<double> _movement = [];
 
+  static Future<void> _setKeepScreenOn(bool on) async {
+    try {
+      await nightClockWakelockChannel.invokeMethod<void>('keepScreenOn', on);
+    } on MissingPluginException {
+      // Non-Android host (widget tests, desktop) — nothing to keep awake.
+    } on PlatformException {
+      // A failure here must not stop the clock from showing.
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _setKeepScreenOn(true);
     _stateSub = _service?.stateStream.listen((s) {
       if (mounted) setState(() => _state = s);
     });
@@ -55,6 +70,7 @@ class _NightClockScreenState extends State<NightClockScreen>
     _tick?.cancel();
     _sample?.cancel();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    _setKeepScreenOn(false);
     super.dispose();
   }
 

@@ -7,6 +7,7 @@ import '../services/alarm_service.dart';
 import '../services/log.dart';
 import '../services/sleep_tracking_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/next_alarm_card.dart';
 import '../widgets/rise_button.dart';
 import '../widgets/rise_ui.dart';
@@ -213,32 +214,10 @@ class _LastNightCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (record == null) {
-      return RiseCard(
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          children: [
-            const Icon(
-              CupertinoIcons.moon_stars,
-              color: AppColors.onSurfaceVariant,
-              size: 22,
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('No sleep recorded yet', style: AppType.body),
-                  const SizedBox(height: 3),
-                  Text(
-                    'Start tracking tonight to see it here.',
-                    style: AppType.footnote
-                        .copyWith(color: AppColors.onSurfaceVariant),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+      return const EmptyState(
+        icon: CupertinoIcons.moon_stars,
+        title: 'No sleep recorded yet',
+        subtitle: 'Start tracking tonight to see it here.',
       );
     }
 

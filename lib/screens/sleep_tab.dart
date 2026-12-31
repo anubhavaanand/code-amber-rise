@@ -6,6 +6,7 @@ import 'package:isar/isar.dart';
 import '../models/sleep_record.dart';
 import '../services/sleep_tracking_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/hypnogram.dart';
 import '../widgets/phase_legend.dart';
 import 'night_clock_screen.dart';
@@ -130,7 +131,7 @@ class _SleepTabState extends State<SleepTab> with WidgetsBindingObserver {
           ),
           const _SectionHeader('Last night'),
           if (record == null)
-            const _EmptyCard(
+            const EmptyState(
               icon: Icons.bedtime_outlined,
               title: 'No sleep recorded yet',
               subtitle: 'Start tracking tonight to see your night here.',
@@ -343,43 +344,4 @@ class _PhaseBreakdown extends StatelessWidget {
     if (minutes < 60) return '${minutes}m';
     return '${minutes ~/ 60}h ${minutes % 60}m';
   }
-}
-
-class _EmptyCard extends StatelessWidget {
-  const _EmptyCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) => Card(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Row(
-            children: [
-              Icon(icon, color: AppColors.onSurfaceVariant, size: 22),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: const TextStyle(fontSize: 14.5)),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                          fontSize: 12, color: AppColors.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
 }
