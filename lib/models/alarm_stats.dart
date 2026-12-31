@@ -146,6 +146,8 @@ class NapPresets {
         return 'Complete sleep cycle with REM';
       case 'Extended Rest':
         return 'Two full sleep cycles';
+      case 'Custom':
+        return 'Custom nap length you choose';
       default:
         return '';
     }
