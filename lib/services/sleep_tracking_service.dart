@@ -121,6 +121,11 @@ class SleepTrackingService {
     return _instance!;
   }
 
+  /// The configured bedtime, falling back to the 22:00 default before the
+  /// service is initialised (e.g. in isolated widget tests).
+  static TimeOfDay get configuredBedtime =>
+      _instance?._bedtime ?? const TimeOfDay(hour: 22, minute: 0);
+
   /// Release resources.
   void dispose() {
     _accelerometerSub?.cancel();
