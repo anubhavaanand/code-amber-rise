@@ -43,13 +43,15 @@ class BarcodeMission extends StatefulWidget {
   final VoidCallback onComplete;
   final String? registeredBarcode; // Pass from alarm settings
   final String? missionData; // Alarm.missionData JSON, per-alarm config
-  
+  final ValueChanged<String>? onBarcodeRegistered;
+
   const BarcodeMission({
     Key? key,
     required this.difficulty,
     required this.onComplete,
     this.registeredBarcode,
     this.missionData,
+    this.onBarcodeRegistered,
   }) : super(key: key);
 
   @override
@@ -120,6 +122,9 @@ class _BarcodeMissionState extends State<BarcodeMission> {
 
       switch (outcome) {
         case BarcodeScanOutcome.registered:
+          // Remember the newly-registered target on the alarm so this
+          // per-alarm barcode is required next time (#70).
+          widget.onBarcodeRegistered?.call(code);
           setState(() {
             _scannedBarcode = code;
             _isScanning = false;

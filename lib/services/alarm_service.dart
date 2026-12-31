@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
 import '../models/alarm.dart';
@@ -305,6 +307,26 @@ class AlarmService {
     final afterIdeal = sleepStart.add(Duration(minutes: idealSleepMinutes));
     final lowerBound = afterIdeal.isAfter(windowStart) ? afterIdeal : windowStart;
     return lowerBound.isBefore(trigger) ? lowerBound : trigger;
+  }
+
+  /// Persist the barcode registered during a mission onto its alarm's
+  /// missionData, so a barcode target is per-alarm rather than global (#70).
+  static Future<void> setBarcodeTarget(int alarmId, String code) async {
+    if (_isar == null) return;
+    final alarm = await _isar!.alarms.get(alarmId);
+    if (alarm == null) return;
+    Map<String, dynamic> data;
+    try {
+      final decoded = jsonDecode(alarm.missionData ?? '{}');
+      data = decoded is Map<String, dynamic> ? decoded : {};
+    } catch (_) {
+      data = {};
+    }
+    data['registeredBarcode'] = code;
+    alarm.missionData = jsonEncode(data);
+    await _isar!.writeTxn(() async {
+      await _isar!.alarms.put(alarm);
+    });
   }
 
   /// Persist the snooze counter on an alarm so snooze state survives a
