@@ -6,6 +6,7 @@ import '../models/alarm_stats.dart';
 import '../services/alarm_service.dart';
 
 import '../theme/app_theme.dart';
+import '../widgets/rise_ui.dart';
 /// Nap Timer Screen - PREMIUM FEATURE (FREE!)
 class NapTimerScreen extends StatefulWidget {
   final Isar isar;
@@ -19,6 +20,54 @@ class NapTimerScreen extends StatefulWidget {
 class _NapTimerScreenState extends State<NapTimerScreen> {
   int _selectedMinutes = 20;
   String _selectedPreset = 'Power Nap';
+  Alarm? _activeNap;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadActiveNap();
+  }
+
+  Future<void> _loadActiveNap() async {
+    try {
+      final naps = await widget.isar.alarms
+          .filter()
+          .isNapAlarmEqualTo(true)
+          .isEnabledEqualTo(true)
+          .findAll();
+      if (!mounted) return;
+      setState(() => _activeNap = naps.isEmpty ? null : naps.first);
+    } catch (_) {
+      // The screen still works for starting a nap; only the cancel card is
+      // unavailable if the lookup fails.
+    }
+  }
+
+  Future<void> _cancelNap(Alarm nap) async {
+    final confirmed = await showRiseConfirm(
+      context: context,
+      title: 'Cancel this nap?',
+      message: 'The nap alarm will be turned off.',
+      cancelLabel: 'Keep nap',
+      confirmLabel: 'Cancel nap',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    try {
+      await AlarmService.deleteAlarm(nap);
+      if (!mounted) return;
+      setState(() => _activeNap = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Nap cancelled'),
+          backgroundColor: AppColors.surfaceHigh,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      _showNapError('Could not cancel this nap: $e');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +84,10 @@ class _NapTimerScreenState extends State<NapTimerScreen> {
           children: [
             // Timer display
             _buildTimerDisplay(),
+            if (_activeNap != null) ...[
+              const SizedBox(height: 16),
+              _buildActiveNapCard(_activeNap!),
+            ],
             const SizedBox(height: 32),
             
             // Preset buttons
@@ -109,6 +162,48 @@ class _NapTimerScreenState extends State<NapTimerScreen> {
         ),
       ),
     ).animate().scale(begin: const Offset(0.8, 0.8), curve: Curves.elasticOut);
+  }
+
+  Widget _buildActiveNapCard(Alarm nap) {
+    final h = nap.time.hour.toString().padLeft(2, '0');
+    final m = nap.time.minute.toString().padLeft(2, '0');
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        children: [
+          Text(
+            'Nap active · ends $h:$m',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => _cancelNap(nap),
+              icon: const Icon(Icons.cancel_outlined, size: 20),
+              label: const Text('Cancel active nap'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.error,
+                side: BorderSide(color: AppColors.error.withValues(alpha: 0.6)),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildPresets() {
